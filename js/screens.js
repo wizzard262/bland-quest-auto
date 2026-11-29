@@ -220,12 +220,13 @@ const LOUNGER = [60, 48, 74, 100];                                    // the sun
 const SUN_TABLE = [80, 72];                                           // the little table beside it, with her drink
 const PARASOL = [102, 58];                                            // the sun umbrella's pole
 const GARDEN_HEAD = [67, 55, 22];                                     // her head on the lounger (for her speech bubble)
-// Is she out sunbathing? Some days (about half), only between 10am and 5pm (the tests turn it off)
+// Is she out sunbathing? Never before the flat tyre; after it, some days (about half), only between 10am and 5pm (the tests turn it off)
 function wifeSunbathing() {
   const talking = !!DIALOG && DIALOG.title === 'The wife';            // mid-conversation she stays where she is, whatever the clock says
   if (talking && S.screen === 'garden') return true;
   if (talking && S.screen === 'room') return false;
   if (sunnyAfterTheWalk()) return true;                               // you've just walked home with a flat: always out there (road.js)
+  if (!S.flags.punctured) return false;                               // not before the flat tyre: that's the first time you find her out there (Steve)
   if (window.NO_SUNBATHING) return false;
   const sunnyDay = hash(S.day, 17) < 0.5;                             // the same answer all day
   const sunnyHours = S.mins >= 10 * 60 && S.mins < 17 * 60;           // 10 in the morning till 5 (Steve)
@@ -1626,6 +1627,8 @@ function drawSpanner(a, b, size) {
   const along = Math.atan2(b[1] - a[1], b[0] - a[0]);             // which way it points
   const steel = C.steel, dark = shade(C.steel2, 0.5);
   const ends = [[a, along + Math.PI], [b, along]];                 // each end, and which way is outwards there
+  const box = spannerBox(a, b, r);                                 // the pixels it can touch
+  const behind = savePixels(box);                                  // what's there before it goes down (shows through the jaws)
   pipe(...a, ...b, thick + 1.5, dark);                             // a dark edge all round…
   for (const [c] of ends) roundSpot(c, r + 0.8, dark);
   pipe(...a, ...b, thick, steel);                                  // …then the steel
@@ -1636,12 +1639,40 @@ function drawSpanner(a, b, size) {
     roundSpot([c[0] - r * 0.35, c[1] - r * 0.35], Math.max(0.6, r * 0.3), C.white);   // a shine on it
     spannerJaw(c, out + 0.26, r);                                  // (15 degrees to one side)
   }
+  putBackMarked(box, behind);                                      // the jaws are open: what was behind shows through (the foam, or the bolt)
 }
-// The slot in a spanner's end: cut from its middle right out through the edge, so you see the foam
+// The slot in a spanner's end: cut from its middle right out through the edge (marked now; drawSpanner puts back what was behind)
+const JAW_MARK = hex('#010203');                                   // a colour nothing else uses: "this is a hole"
 function spannerJaw(c, way, r) {
   const ux = Math.cos(way), uy = Math.sin(way), half = r * 0.48;   // outwards; and half the slot's width
   const corner = (out, side) => [c[0] + ux * out - uy * side, c[1] + uy * out + ux * side];
-  poly([corner(-r * 0.15, -half), corner(r * 1.6, -half), corner(r * 1.6, half), corner(-r * 0.15, half)], hex('#3a3c42'));
+  poly([corner(-r * 0.15, -half), corner(r * 1.6, -half), corner(r * 1.6, half), corner(-r * 0.15, half)], JAW_MARK);
+}
+// The box of pixels a spanner from a to b can touch (its ends, and the slots out past them), clipped to the picture
+function spannerBox(a, b, r) {
+  const reach = r * 1.8 + 2;                                       // how far past each end it can go
+  const x0 = Math.max(0, Math.floor(Math.min(a[0], b[0]) - reach));
+  const y0 = Math.max(0, Math.floor(Math.min(a[1], b[1]) - reach));
+  const x1 = Math.min(W - 1, Math.ceil(Math.max(a[0], b[0]) + reach));
+  const y1 = Math.min(H - 1, Math.ceil(Math.max(a[1], b[1]) + reach));
+  return { x0, y0, x1, y1 };
+}
+// A copy of the pixels in a box, row by row
+function savePixels({ x0, y0, x1, y1 }) {
+  const rows = [];
+  for (let y = y0; y <= y1; y++) rows.push(IMG32.slice(y * W + x0, y * W + x1 + 1));
+  return rows;
+}
+// Wherever the jaw mark was painted in the box, put back the pixel that was there before
+function putBackMarked({ x0, y0, x1, y1 }, rows) {
+  const mark = colour32(JAW_MARK);
+  for (let y = y0; y <= y1; y++) {
+    const row = rows[y - y0];                                      // this row, as it was
+    for (let x = x0; x <= x1; x++) {
+      const i = y * W + x;
+      if (IMG32[i] === mark) IMG32[i] = row[x - x0];               // a hole: what was behind it
+    }
+  }
 }
 // Where the 10 goes: just its outline, dotted
 function spannerGap(a, b, size) {
@@ -1839,8 +1870,10 @@ SCREENS.keyhole = {
 // =====================================================================
 // THE BREATH TEST: hold to blow; the lights climb from green to red
 // =====================================================================
-const BREATH_BOX = [140, 70, 200, 150];                          // the breathalyser: x, y, w, h
-const breathLedAt = k => [BREATH_BOX[0] + 22 + k * 16, BREATH_BOX[1] + 80];   // light k, left (green) to right (red)
+const BREATH_BOX = [196, 50, 88, 186];                           // the breathalyser: a tall police handset (Steve picked it): x, y, w, h
+const BREATH_LED_R = 3;                                         // how big each light is
+const breathLedAt = k => [BREATH_BOX[0] + 44, BREATH_BOX[1] + 146 - k * 8];   // light k, up the front: green at the bottom, red at the top
+const BREATH_BUTTON = [BREATH_BOX[0] + 26, BREATH_BOX[1] + 154, 36, 18];       // its red button, below the lights
 const BREATH_COLOURS = [hex('#30c040'), hex('#30c040'), hex('#60d040'), hex('#a0d030'), hex('#d8d020'), hex('#f0b020'), hex('#f08020'), hex('#f05020'), hex('#e02020'), hex('#e02020')];
 const BREATH_TICKET = [344, 30];                                // where the fine is held up: top right, above the dialog
 SCREENS.breath = {
@@ -1849,12 +1882,11 @@ SCREENS.breath = {
     rect(0, 0, W, H, hex('#101420'));                                          // night, through the car window
     for (let k = 0; k < 6; k++) disc(40 + k * 80, 40, 3, k % 2 ? hex('#3050ff') : hex('#5070ff'));   // blue lights, out there
     const [x, y, w, h] = BREATH_BOX;
-    rect(x + w / 2 - 8, y - 40, 16, 44, C.white);                              // the mouthpiece
-    rbox(x, y, w, h, 12, hex('#e8c020')); rbox(x + 8, y + 8, w - 16, 50, 6, C.ink);   // the breathalyser and its screen
-    text('BLOW', x + 70, y + 26, hex('#40c070'), 2);
-    if (!BREATH.ticket) spot('Press and hold to blow', [x + 8, y + 8, w - 16, 50], 'act:blowhere');   // the box shows where to press (pressing anywhere works)
-    for (let k = 0; k < BREATH_LEDS; k++) { const [lx, ly] = breathLedAt(k); disc(lx, ly, 5, C.ink); disc(lx, ly, 4, shade(BREATH_COLOURS[k], 0.3)); }   // the lights, off
-    rect(x + 30, y + h, 60, 40, C.skin); rect(x + 26, y + h + 30, 70, 30, hex('#202838'));   // the policeman's hand, his sleeve
+    breathHandset(x, y, w, h);                                                 // the police handset, with its mouthpiece
+    const [bx, by, bw, bh] = BREATH_BUTTON;
+    if (!BREATH.ticket) spot('Press and hold to blow', [bx - 10, by - 4, bw + 20, bh + 8], 'act:blowhere');   // its button shows where to press (pressing anywhere works)
+    for (let k = 0; k < BREATH_LEDS; k++) { const [lx, ly] = breathLedAt(k); disc(lx, ly, BREATH_LED_R, C.ink); disc(lx, ly, BREATH_LED_R, shade(BREATH_COLOURS[k], 0.3)); }   // the lights, off
+    rect(x + 10, y + h, 68, 34, C.skin); rect(x + 4, y + h + 16, 80, 18, hex('#202838'));   // the policeman's hand, his sleeve
     if (BREATH.ticket) {                                                       // the fine, on paper: up top, clear of what he says
       const [tx, ty] = BREATH_TICKET;
       rect(tx, ty, 130, 90, C.white); rect(tx, ty, 130, 14, C.red);
@@ -1867,9 +1899,22 @@ SCREENS.breath = {
   },
   animate() {
     breathTick();
-    for (let k = 0; k < BREATH.lit; k++) { const [lx, ly] = breathLedAt(k); disc(lx, ly, 4, BREATH_COLOURS[k]); }   // lit, green to red
+    for (let k = 0; k < BREATH.lit; k++) { const [lx, ly] = breathLedAt(k); disc(lx, ly, BREATH_LED_R, BREATH_COLOURS[k]); }   // lit, green at the bottom up to red
   }
 };
+// The police handset: tall and dark grey, yellow rubber grips down its sides, the mouthpiece in the top, a little screen, a red button
+function breathHandset(x, y, w, h) {
+  const grip = hex('#e8c020'), body = hex('#3a3c44');
+  rect(x + w / 2 - 8, y - 32, 16, 40, C.white);                                // the mouthpiece, in the top
+  rbox(x, y, w, h, 20, body);                                                  // the body
+  rbox(x, y, 14, h, 6, grip); rbox(x + w - 14, y, 14, h, 6, grip);             // the grips, down each side
+  rbox(x + 18, y + 2, w - 36, 14, 6, hex('#2a2c32'));                          // the cap round the mouthpiece
+  rbox(x + 18, y + 24, w - 36, 34, 4, hex('#18201a'));                         // the little screen
+  text('BLOW', x + 26, y + 36, hex('#40e060'), 1);
+  rect(x + 54, y + 62, 10, 2, hex('#5a5c64')); rect(x + 54, y + 68, 10, 2, hex('#5a5c64'));   // grille slots
+  const [bx, by, bw, bh] = BREATH_BUTTON;
+  rbox(bx, by, bw, bh, 6, hex('#c02020')); text('OK', bx + 12, by + 6, C.white, 1);   // its button
+}
 // =====================================================================
 // THE CAR HANDBOOK: found in the parts box. The cover, then its pages: no fuse diagram anywhere
 // =====================================================================

@@ -139,12 +139,14 @@ async function upToTheHouse(page) {
   await idle(page);
   expect(await page.evaluate(() => [S.screen, soakedAtHome(), !!DIALOG, manSpot('home').join()])).toEqual(['home', true, false, await page.evaluate(() => SPOT_HOME.home.join())]);
 }
-// …then in at the front door, and out to the garden, where she is
+// …then in at the front door, where she shouts in from the back door, and out to the garden, where she is
 async function findHer(page) {
   await tap(page, 'room'); await idle(page);
-  expect(await page.evaluate(() => [S.screen, !!DIALOG])).toEqual(['room', false]);
+  expect(await page.evaluate(() => [S.screen, DIALOG && DIALOG.body])).toEqual(['room', OUT_HERE_WORDS]);   // "I'm out here, Husband!"
+  await ok(page);
   await tap(page, 'act:garden'); await idle(page);
 }
+const OUT_HERE_WORDS = '"I\'m out here, Husband!"';
 // Tap the wife's car at home: she walks out, says her piece, and you both get in; into town
 async function ridesWithHer(page, first) {
   await tap(page, 'city');
@@ -338,7 +340,7 @@ test('look under the garage things any time: black without a light, lit with the
   expect(errors).toEqual([]);
 });
 
-test('look under a garage thing with a light: a spider sits in the dark now and then, and runs only when the beam finds it', async ({ page }) => {
+test('look under a garage thing with a light: a spider sits in the dark now and then, and runs only when the beam finds it; the beam keeps moving', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.screen = 'garage'; S.flags.torchLit = true; render(); });
@@ -351,6 +353,9 @@ test('look under a garage thing with a light: a spider sits in the dark now and 
   await aimTorch(page, 250, 172);                                       // the beam on it: it runs for the dark
   await page.waitForFunction(() => ANIM && ANIM.kind === 'spider');
   expect(await dialogText(page)).toContain('scurries off into the dark');
+  const box = await page.locator('#stage canvas').boundingBox();         // the beam doesn't stick on it: it still follows the pointer (Steve)
+  await page.mouse.move(box.x + 30 / 480 * box.width, box.y + 160 / 270 * box.height);
+  await expect.poll(() => page.evaluate(() => [Math.round(BEAM.x / 10), Math.round(BEAM.y / 10)])).toEqual([3, 16]);
   await ok(page);
   expect(await page.evaluate(() => UNDER_SPIDER)).toBe(null);
   await goBack(page);
@@ -575,11 +580,15 @@ test('branch 1 can be played from the red light to the end', async ({ page }) =>
   await startCar(page);
   expect(await page.evaluate(() => [ANIM.kind, ANIM.noSkip])).toEqual(['start', true]);
   await page.mouse.click(600, 400); await page.mouse.click(600, 400);       // taps don't skip it…
-  await page.waitForFunction(() => ANIM && ANIM.kind === 'absOn');         // …you see the orange light…
-  await page.mouse.click(600, 400);
-  expect(await page.evaluate(() => [ANIM && ANIM.kind, document.querySelectorAll('.dlg').length])).toEqual(['absOn', 0]);
-  expect(await dialogText(page)).toContain('ABS');
+  await page.waitForFunction(() => STILL && STILL.name === 'victory');     // …the red light's off: he punches the air
+  await page.waitForFunction(() => !STILL && ENDING && !ENDING.warnAt);    // back on the dash, all quiet…
+  expect(await page.evaluate(() => [S.screen, document.querySelectorAll('#stage .hs, #stage .back, #acts button, .dlg').length, warningOn()])).toEqual(['dash', 0, false]);   // …and nothing to tap
+  await page.waitForFunction(() => ENDING && ENDING.warnAt, null, { timeout: 8000 });   // 4 seconds on: the red warning triangle, blinking
+  expect(await page.evaluate(() => [warningOn(), document.querySelectorAll('#stage .hs').length])).toEqual([true, 0]);
+  await page.waitForFunction(() => STILL && STILL.name === 'abs', null, { timeout: 10000 });   // 6 seconds of that: the angry still
+  expect(await dialogText(page)).toContain('red warning triangle');
   await ok(page);
+  expect(await page.evaluate(() => [ENDING, warningOn(), document.querySelectorAll('#stage .hs').length > 0])).toEqual([null, true, true]);   // it's still on; the dash can be tapped again
   expect(await page.evaluate(() => findJob('light').status)).toBe('done');
   expect(await page.evaluate(() => !!findJob('abs'))).toBe(true);
   expect(errors).toEqual([]);
@@ -593,6 +602,26 @@ test('the home screen keeps moving (traffic on the road)', async ({ page }) => {
   await page.waitForTimeout(600);
   const b = await grab();
   expect(a).not.toEqual(b);
+  expect(errors).toEqual([]);
+});
+
+test('a spanner set off the Hardware Shop shelf has a 10: the job is done, and the bolts come off with the spanner', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.flags.codes = true; S.flags.sensorJob = true; S.flags.tenKnown = true; job('sensor-off', 'Get the old sensor off', 'light'); needTen('Bolt 1'); });
+  await ok(page);
+  await page.evaluate(() => { HUNCHES.ten(); });                              // the hunch: a set from the Hardware Shop
+  expect(await page.evaluate(() => sectionStock('Hardware Shop', 0)[0][0])).toBe('Spanner set');   // it's on their shelf
+  await page.evaluate(() => { S.place = 'Hardware Shop'; S.screen = 'place'; S.inside = true; S.basket = [{ place: 'Hardware Shop', slot: '0-0', name: 'Spanner set', price: 14.99, kind: 'spanners' }]; act('checkout'); });
+  expect(await dialogText(page)).toContain('The spanner set: every size, even the 10');
+  await ok(page);
+  expect(await page.evaluate(() => [findJob('ten').status, haveTen(), tenTool(), leadOpen('ten-hardware'), storeList().some(r => r[0] === 'Spanner set')])).toEqual(['done', true, 'spanner', false, true]);
+  await page.evaluate(() => { S.screen = 'underZoom'; S.place = null; render(); });
+  await tap(page, 'act:bolt1'); await ok(page);
+  expect(await flag(page, 'b1')).toBe(true);                                   // bolt 1 out, with the spanner
+  await tap(page, 'act:boltmenu');
+  expect(await dialogText(page)).toContain('The spanner slips');               // bolt 2: it's the spanner that slips
+  await ok(page);
   expect(errors).toEqual([]);
 });
 
@@ -991,6 +1020,22 @@ test('drinks are counted from when you were last sober: two, sober up, two more 
   expect(errors).toEqual([]);
 });
 
+test('fetched from the pub by day: home in the evening, she is in her nightie; she stands there till he passes out and the still has been, then walks to bed', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.mins = 13 * 60; S.place = 'The Hesketh Tavern'; S.screen = 'place'; S.inside = false; takenHome(); });
+  expect(await page.evaluate(() => [S.screen, S.mins >= DRUNK_HOME_AT, isBedtime(), !!S.flags.drunkHome, !!S.flags.wifeWatches])).toEqual(['home', true, true, true, true]);
+  await ok(page);
+  await page.evaluate(() => { S.mins = 23 * 60 + 30; window.inBed = 0; const draw = sleepingWife; sleepingWife = t => { window.inBed++; draw(t); }; });   // later still: she'd be in bed, but not tonight
+  await tap(page, 'room');
+  await page.waitForFunction(() => STILL && STILL.name === 'asleep');    // he folds up on the carpet: the still
+  expect(await page.evaluate(() => [!!S.flags.onFloor, !!S.flags.wifeWatches, WIFE.pos.join() === WIFE_WATCHING.join(), window.inBed])).toEqual([true, true, true, 0]);   // she's stood there watching, not in bed
+  expect(await dialogText(page)).toContain('fold up on the carpet');
+  expect(await page.evaluate(() => [!!S.flags.wifeWatches, !!S.flags.wifeOffToBed])).toEqual([false, true]);   // the still's been: off she goes to bed
+  await expect.poll(() => page.evaluate(() => window.inBed), { timeout: 15000 }).toBeGreaterThan(0);   // walked there, and in it
+  expect(errors).toEqual([]);
+});
+
 test('more than three drinks: off your stool, thrown out, sick, the wife fetches you by your car, home you stagger and sleep on the floor', async ({ page }) => {
   const errors = [];
   await start(page, errors);
@@ -1034,11 +1079,18 @@ test('more than three drinks: off your stool, thrown out, sick, the wife fetches
   await tap(page, 'room');
   // in the house: halfway across the room, and down on the carpet asleep
   expect(await dialogText(page)).toContain('fold up on the carpet');
-  expect(await page.evaluate(() => [S.screen, S.flags.onFloor, S.spot.room.join() === COLLAPSE_AT.join()])).toEqual(['room', true, true]);
+  expect(await page.evaluate(() => [S.screen, S.flags.onFloor, S.spot.room.join() === COLLAPSE_AT.join(), isBedtime()])).toEqual(['room', true, true, true]);   // evening: she's in her nightie
   await page.locator('.dlg').click();
   expect(await dialogText(page)).toContain('face down on the carpet');
   await ok(page);
   expect(await page.evaluate(() => [isDrunk(), !!S.flags.onFloor, S.mins])).toEqual([false, false, 8 * 60]);
+  // the morning after: her car's on the drive; tap it and she shouts from the house: take the bus
+  await page.evaluate(() => { S.screen = 'home'; render(); });
+  await expect(page.locator('.hs[data-go="act:wifecar"]')).toHaveCount(1);
+  await tap(page, 'act:wifecar');
+  expect(await dialogText(page)).toContain('Take the bus');
+  expect(await page.evaluate(() => [DIALOG.title, !!DIALOG.at])).toEqual(['The wife', true]);   // a bubble, from the house
+  await ok(page);
   // sober: the bus into town, to fetch the car; and the barman remembers last time
   await page.evaluate(() => { S.mins = 18 * 60; S.flags.pubCall = S.day; S.screen = 'home'; render(); });
   await tap(page, 'city');
@@ -2960,7 +3012,7 @@ test('so many cups of tea and nights, and they stop working: then only the pub w
 test('every still on its own: each picture file loads', async ({ page }) => {
   const errors = [];
   await start(page, errors);
-  for (const name of ['kick', 'pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'tea', 'snap', 'click', 'abs']) {
+  for (const name of ['kick', 'pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'sunbathe', 'tea', 'snap', 'click', 'victory', 'abs']) {
     await page.evaluate(n => { flashStill(n); render(); }, name);
     const img = page.locator('.still img');
     const ext = ['splash', 'asleep'].includes(name) ? 'webp' : 'svg';   // Steve's paintings are .webp
@@ -3428,7 +3480,7 @@ test('soaked by the puddle: he sighs, his shoulders drop, and he trudges on head
   expect(errors).toEqual([]);
 });
 
-test('the code reader unplugs from the port; the glove box torch goes on the garage shelf; the fine is held up clear of the dialog', async ({ page }) => {
+test('the code reader unplugs from the port; the glove box torch is broken and goes in the parts box; the fine is held up clear of the dialog', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   // the code reader: plugged in, then out
@@ -3440,9 +3492,10 @@ test('the code reader unplugs from the port; the glove box torch goes on the gar
   // the glove box torch, onto the shelf
   await page.evaluate(() => show('glovebox'));
   await tap(page, 'act:glove:2');
-  await page.locator('.dlg button', { hasText: 'Put it on the garage shelf' }).click();
+  expect(await dialogText(page)).toContain('broken');                         // it's broken: no use
+  await page.locator('.dlg button', { hasText: 'Chuck it in the parts box' }).click();
   await ok(page);
-  expect(await page.evaluate(() => [S.flags.gloveTorch, storeList().some(i => i[0] === GLOVE_TORCH)])).toEqual([true, true]);
+  expect(await page.evaluate(() => [S.flags.gloveTorch, storeList().some(i => i[0] === GLOVE_TORCH), S.junked.includes('glove-torch')])).toEqual([true, false, true]);   // in the parts box, not on the shelf
   // the fine: top right, above where the dialog sits
   expect(await page.evaluate(() => BREATH_TICKET[1] < 60)).toBe(true);
   // the pub: people drawn big enough for the bar; the street scenes are iso; a police car draws its light bar
@@ -3560,11 +3613,12 @@ test("drunk and locked out at the pub: a taxi home; the car stays at the pub; th
   expect(errors).toEqual([]);
 });
 
-test('the breath test shows a box on BLOW where you press', async ({ page }) => {
+test('the breath test: a tall police handset, its lights up the front (green at the bottom), a box on its button where you press', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 21 * 60; boozeAdd(2); breathStart(); });
   await expect(page.locator('.hs[data-go="act:blowhere"]')).toHaveCount(1);
+  expect(await page.evaluate(() => [BREATH_BOX[3] > BREATH_BOX[2], breathLedAt(0)[1] > breathLedAt(9)[1], breathLedAt(0)[0] === breathLedAt(9)[0]])).toEqual([true, true, true]);   // tall; the lights climb straight up
   expect(errors).toEqual([]);
 });
 
@@ -4261,7 +4315,7 @@ test('the back door between the sofa and the computer goes out to the garden; so
   expect(await page.evaluate(() => S.screen)).toBe('room');
   await expect(page.locator('.hs[data-go="act:garden"] + .lab')).toHaveText('Garden');   // just that, whether she's out there or not
   // a sunny day, after 11: she's out on the lounger, not in the room
-  await page.evaluate(() => { window.NO_SUNBATHING = false; let d = 1; while (hash(d, 17) >= 0.5) d++; S.day = d; S.mins = 13 * 60; render(); });
+  await page.evaluate(() => { window.NO_SUNBATHING = false; S.flags.punctured = true; let d = 1; while (hash(d, 17) >= 0.5) d++; S.day = d; S.mins = 13 * 60; render(); });
   await expect(page.locator('.hs[data-go="act:wife"]')).toHaveCount(0);
   await expect(page.locator('.hs[data-go="act:garden"] + .lab')).toHaveText('Garden');
   await tap(page, 'act:garden'); await idle(page);
@@ -4269,6 +4323,26 @@ test('the back door between the sofa and the computer goes out to the garden; so
   expect(await dialogText(page)).toContain('Husband');
   expect(await page.evaluate(() => GARDEN_LINES.includes(DIALOG.body))).toBe(true);
   await ok(page);
+  expect(errors).toEqual([]);
+});
+
+test('no sunbathing till the flat tyre; then she shouts in from the back door, and the first time you find her the still flashes up (never again)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { window.NO_SUNBATHING = false; let d = 1; while (hash(d, 17) >= 0.5) d++; S.day = d; S.mins = 13 * 60; });
+  expect(await page.evaluate(() => wifeSunbathing())).toBe(false);          // a sunny day, but no flat tyre yet: she's indoors
+  await page.evaluate(() => { S.flags.punctured = true; show('room'); });     // after it: she's out the back, and shouts in
+  expect(await dialogText(page)).toContain("I'm out here, Husband!");
+  expect(await page.evaluate(() => [DIALOG.title, !!DIALOG.at])).toEqual(['The wife', true]);   // a bubble (from the back door)
+  await ok(page);
+  await tap(page, 'act:garden');
+  await page.waitForFunction(() => STILL && STILL.name === 'sunbathe');       // there she is: the still
+  await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/sunbathe.svg');
+  await idle(page);
+  await tap(page, 'act:backin'); await idle(page);
+  expect(await page.evaluate(() => [S.screen, !!DIALOG])).toEqual(['room', false]);   // you've been out to her today: no shout
+  await page.evaluate(() => { S.flags.gardenSeen = 0; show('garden'); });     // out to her again another time
+  expect(await page.evaluate(() => [S.screen, STILL])).toEqual(['garden', null]);   // no still this time
   expect(errors).toEqual([]);
 });
 
@@ -4381,7 +4455,7 @@ test('the wife never vanishes mid-conversation, and her bubble is never in the h
   await start(page, errors);
   await goRoom(page);
   // two minutes before she goes out to sunbathe: she finishes talking first, then goes
-  await page.evaluate(() => { window.NO_SUNBATHING = false; let d = 1; while (hash(d, 17) >= 0.5) d++; S.day = d; S.mins = 9 * 60 + 58; render(); act('wife'); });
+  await page.evaluate(() => { window.NO_SUNBATHING = false; S.flags.punctured = true; let d = 1; while (hash(d, 17) >= 0.5) d++; S.day = d; S.mins = 9 * 60 + 58; render(); act('wife'); });
   expect(await page.evaluate(() => [S.mins >= 10 * 60, wifeSunbathing(), !!DIALOG.at])).toEqual([true, false, true]);
   await ok(page);
   expect(await page.evaluate(() => [wifeSunbathing(), wifeHead()])).toEqual([true, null]);

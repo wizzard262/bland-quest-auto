@@ -948,4 +948,9 @@ function warnLight(x, y, kind, col, lit) {
   if (kind === 'battery') { rect(x - 6, y - 4, 12, 8, c); rect(x - 4, y - 6, 2, 2, c); rect(x + 2, y - 6, 2, 2, c); }
   if (kind === 'oil') { rect(x - 7, y - 1, 10, 5, c); rect(x + 3, y - 3, 4, 2, c); px(x + 6, y + 3, c); }
   if (kind === 'abs') { ring(x, y, 6, c); text('ABS', x - 5, y - 2, c); }
+  if (kind === 'warn') {                                              // a warning triangle with an exclamation mark
+    for (let r = 0; r < 11; r++) { const half = r * 0.62; rect(Math.round(x - half), y - 6 + r, Math.max(1, Math.round(half * 2) + 1), 1, c); }
+    const mark = hex('#101012');
+    rect(x, y - 3, 1, 4, mark); px(x, y + 3, mark);                   // the !
+  }
 }

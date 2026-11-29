@@ -75,7 +75,7 @@ const EVENTS = [
 const HUNCHES = {
   codes() { lead('codes', 'dealer', 'The main dealer can read the codes', 'a hunch', 'vague', 'place:Main Dealer'); },
   meaning() { lead('meaning', 'sensor', 'Something on the gearbox?', 'a hunch', 'vague', 'underZoom'); },
-  ten() { lead('ten', 'ten-hardware', 'A socket set from the Hardware Shop', 'a hunch', 'vague', 'place:Hardware Shop'); },
+  ten() { lead('ten', 'ten-hardware', 'A spanner set from the Hardware Shop', 'a hunch', 'vague', 'place:Hardware Shop'); },
   bolt2() { lead('bolt2', 'extractor2', 'A better extractor', 'a hunch', 'vague', 'place:Hardware Shop'); },
   nut3() { lead('nut3', 'torch', 'A torch: there was one in the toolbox', 'a hunch', 'vague', 'toolbox'); },
   'new-sensor'() { lead('new-sensor', 'motor-factors', 'A proper parts shop', 'a hunch', 'vague', 'place:Halfords Car Parts'); }
@@ -442,13 +442,18 @@ function thrownOut() {
   say('Outside the pub', 'The door slams behind you. The pavement comes up to meet you, and you\'re sick in the gutter.\n\nA man walking his dog crosses the road.', [{ label: 'OK', run: wifePicksUp }]);
 }
 // The barman rings her; twenty minutes later she's there, in her car (wifePicksUp: lift.js)
-// She drives you home in her car (yours is left outside the pub); she goes in, and all you can manage is to follow her
+// She drives you home in her car (yours is left outside the pub); she goes in, and all you can manage is to follow her.
+// It's always late enough by then for her to be in her nightie when you get in (to match the still: Steve)
+const DRUNK_HOME_AT = 19 * 60 + 15;                                    // home no earlier than quarter past 7 in the evening
 function takenHome() {
   delete S.flags.pickup;
+  if (!isBedtime()) pass(DRUNK_HOME_AT - S.mins);                      // the day's gone: by now it's evening
   S.flags.drunkHome = true;                                            // too drunk to do anything but go in
   S.flags.wifeWalksIn = true;                                          // she walks into the house ahead of you
+  S.flags.wifeWatches = true;                                          // …and stands there in her nightie till he's out cold (Steve)
   S.spot.home = [-26, 92];                                             // out of her car, on her drive
   if (!inWifesCar()) carLeftAt(S.place);                               // yours stays there: fetch it later
+  if (S.flags.carAt) S.flags.herCarStays = true;                       // hers stays on her drive (till you've fetched yours on the bus)
   visit('Home');
   const left = S.flags.carAt ? `\n\nYour car's still outside ${S.flags.carAt}. You'll have to fetch it.` : '';
   say('Home', `She drives you home in her car, in silence. She doesn't need to say a word.\n\nShe goes in, and takes the car keys with her.${left}`);
@@ -481,16 +486,42 @@ function drunkCollapse() {
   walkTo(COLLAPSE_AT[0], COLLAPSE_AT[1], () => {
     S.flags.onFloor = true;                                            // flat out on the carpet
     moment('collapse', 1400); sfx('thud');
-    stillAfter('asleep');                                              // face down on the carpet
+    ANIM.then = () => flashStill('asleep', wifeGoesToBed);             // face down on the carpet: the still; only then does she go to bed
     say('Zzzz', 'You stagger halfway across the room… and fold up on the carpet, fast asleep.', [{ label: 'OK', run: sleepItOff }]);
   });
+}
+// The morning after she fetched you from the pub: her car's on the drive, but tap it and she shouts out of the house
+const HER_CAR_BUS = '"Hands off my car, Husband! I need it. Take the bus and fetch your own."';
+// He's out cold and she's seen enough: she walks off to bed (life.js walks her there)
+function wifeGoesToBed() {
+  delete S.flags.wifeWatches;
+  S.flags.wifeOffToBed = true;
 }
 // The night goes by on the floor; the morning is not kind
 function sleepItOff() {
   sleepUntilMorning();
   anger(15);                                                           // a hangover
   moment('night', 3200);
-  say('Next morning', `It's ${weekday()} morning. You wake up face down on the carpet. Your head is pounding, and your mouth tastes of the pub floor.`, [{ label: 'OK', run() { delete S.flags.onFloor; } }]);
+  say('Next morning', `It's ${weekday()} morning. You wake up face down on the carpet. Your head is pounding, and your mouth tastes of the pub floor.`, [{ label: 'OK', run() { delete S.flags.onFloor; delete S.flags.wifeOffToBed; delete S.flags.wifeWatches; } }]);
+}
+
+// ---------- out in the garden: she shouts in from the back door; the first time you find her, the still (Steve) ----------
+const OUT_HERE = '"I\'m out here, Husband!"';
+// In the house while she's out the back (and you've not been out to her today): her shout, from the back door
+function shoutFromGarden() {
+  if (!wifeSunbathing() || S.flags.gardenSeen === S.day) return;     // she's in, or you've already been out to her today
+  [ISO.ox, ISO.oy] = VIEW.room;
+  const door = P((BACK_DOOR[0] + BACK_DOOR[1]) / 2, 0, BACK_DOOR[2]);  // the top of the back door
+  SPEAKER = [door[0], door[1] - 4];                                   // the bubble comes from there
+  say('The wife', OUT_HERE);
+}
+// Out in the garden: there she is; the first time ever, the still of her flashes up (never again)
+function firstSightInGarden() {
+  if (!wifeSunbathing()) return;
+  S.flags.gardenSeen = S.day;                                         // no more shouting in today
+  if (S.flags.sunStill) return;                                       // you've seen the still before
+  S.flags.sunStill = true;
+  flashStill('sunbathe');
 }
 
 // ---------- the wife rings you at the pub (once a day) ----------
@@ -842,7 +873,10 @@ function fixingIn(which) {
 
 // ---------- the two bolts and the nut under the car are all 10 mm, and you've no 10 mm socket and no 10 mm spanner: you need a full socket set (Steve) ----------
 const SOCKET_SET = 'Socket set';                                        // off a tool shop's shelf (extras.js)
-const haveTen = () => boughtOne(SOCKET_SET);
+const SPANNER_SET = 'Spanner set';                                      // off a tool shop's shelf too: it has a 10 in it (Steve)
+const haveSockets = () => boughtOne(SOCKET_SET);                        // a socket set with a 10
+const haveTen = () => haveSockets() || boughtOne(SPANNER_SET);         // a 10 mm of some sort: a socket or a spanner
+const tenTool = () => haveSockets() ? 'socket' : 'spanner';             // what you use on the 10s (the socket, if you've got both)
 // Tried to undo one without it
 function needTen(title) {
   pass(5); anger(5); sfx('clink');
@@ -958,11 +992,14 @@ function spannerFor(r, size) {
   const fits = (r * 1.25 - 2.4) / 0.28;                                 // the drawer's size whose jaw fits this bolt (spannerHead, screens.js)
   return fits * size / NEEDED_SIZE;
 }
-// Bought a socket set: that's the 10 sorted
-function boughtSockets() {
-  closeLead('ten-shop', 'ok');
-  finishJob('ten', 'A full socket set. With a 10 in it');
-  return '\n\nThe socket set: every size, even the 10. You check it twice.';
+// Bought a socket set or a spanner set: that's the 10 sorted
+function boughtTen(name) {
+  const sockets = name === SOCKET_SET;                                  // which it is
+  closeLead('ten-shop', 'ok');                                          // a set off a shelf: the shop leads are done
+  closeLead('ten-hardware', 'ok');
+  finishJob('ten', sockets ? 'A full socket set. With a 10 in it' : 'A spanner set. With a 10 in it');
+  if (sockets) return '\n\nThe socket set: every size, even the 10. You check it twice.';
+  return '\n\nThe spanner set: every size, even the 10. You check it twice.';
 }
 // …and now and then, something that actually helps (whatever you're stuck on)
 function wifeTip() {
@@ -1488,8 +1525,10 @@ const SCREEN_ENTER = {
   },
   room() {
     delete S.flags.wifeWalksIn;                                       // she's in ahead of you
-    if (S.flags.drunkHome) drunkCollapse();                            // home from the pub: he doesn't get far
+    if (S.flags.drunkHome) return drunkCollapse();                     // home from the pub: he doesn't get far
+    shoutFromGarden();                                                // she's out the back: she shouts in to you
   },
+  garden() { firstSightInGarden(); },                                 // out there on her lounger: the still, the first time
   shelf() { handbookNotOnShelf(); },                                // looking for the handbook: not here
   pc() { pass(5); },
   phone() { for (const m of S.msgs) m.read = true; }
@@ -1564,6 +1603,7 @@ const ACTIONS = {
     if (inWifesCar()) return goTo('city');
     wifeWindsYouUp();
     SPEAKER = houseVoice();                                            // shouted out of the house (Steve)
+    if (S.flags.herCarStays) return say('The wife', HER_CAR_BUS);     // the morning after the pub: yours is still there
     say('The wife', '"That\'s my car, Husband. I need it. Use your own."');
   },                                                // the notebook: put it away
   nbpage(d) { S.nbPage = (S.nbPage || 0) + +d; sfx('click'); },          // leaf through the notebook
@@ -1846,6 +1886,7 @@ const ACTIONS = {
   findspanner() {
     pass(15); anger(5); sfx('screws');
     closeLead('ten-spanner', 'x', 'No 10 mm spanner either');
+    if (haveTen()) return say('The 10 mm spanner', "Still no 10 in here. The new set's on the garage shelf.");
     say('The 10 mm spanner', '4, 5, 6, 7, 8, 9… 11. There\'s a gap. There\'s always a gap. There\'s never a 10.');
   },
   meter() { testMeter(); },
@@ -1863,14 +1904,11 @@ const ACTIONS = {
       S.key = 2;
       S.flags.running = true;
       moment('start', 1800); sfx('start');
-      if (S.flags.fitted) {                                              // the red light off, the orange one on: no tapping past it (Steve)
-        sfx('fanfare', 0.9); sfx('sad', 1.4);
-        ANIM.then = () => {                                              // …and a good look at it, before anything's said
-          moment('absOn', ABS_LOOK_MS);
-          stillAfter('abs');                                             // then the still
-        };
+      if (S.flags.fitted) {                                              // the red light goes off: the end of branch 1 plays out (Steve)
+        sfx('fanfare', 0.9);
+        ANIM.then = endingStarts;
+        return render();
       }
-      if (S.flags.fitted) return finishBranch();
       return say('Start it', S.flags.codesCleared ? 'It starts. The red light stays off… for two seconds. Then it comes back on.' : 'It starts. The red light stays on.');
     }
     render();
@@ -1899,10 +1937,10 @@ const ACTIONS = {
     if (!haveTen()) return whatSize('b1');
     pass(10); S.flags.b1 = true; moment('bolt1Out', 1200); sfx('ratchet'); sfx('clink', 0.9); note('sensor-off', 'Bolt 1 out', 'ok'); say('Bolt 1', 'It comes out. Just like that. Suspicious.');
   },
-  // tap bolt 2: the first time, the socket; once it's rounded off, try whatever you've got
+  // tap bolt 2: the first time, the 10 mm (socket or spanner); once it's rounded off, try whatever you've got
   boltmenu() {
     if (!S.flags.b2round) return ACTIONS.bolt2();
-    const opts = [{ label: 'The 10 mm socket', run: ACTIONS.bolt2 }];
+    const opts = [{ label: `The 10 mm ${tenTool()}`, run: ACTIONS.bolt2 }];
     if (S.inv['extractor-cheap']) opts.push({ label: 'The cheap extractor', run() { ACTIONS.extract('cheap'); } });
     if (S.inv['extractor-good']) opts.push({ label: 'The proper extractor', run() { ACTIONS.extract('good'); } });
     opts.push({ label: 'Leave it', run() {} });
@@ -1911,13 +1949,13 @@ const ACTIONS = {
   bolt2() {
     if (!haveTen()) return whatSize('b2');
     pass(10);
-    if (S.flags.b2round) { anger(5); moment('boltSpin', 1200); sfx('slip'); sfx('slip', 0.5); return say('Bolt 2', 'The socket just spins round and round on it. It\'s rounded off.'); }
+    if (S.flags.b2round) { anger(5); moment('boltSpin', 1200); sfx('slip'); sfx('slip', 0.5); return say('Bolt 2', `The ${tenTool()} just spins round and round on it. It's rounded off.`); }
     S.flags.b2round = true;
     anger(15);
     moment('boltRound', 1200); sfx('ratchet'); sfx('slip', 0.65);
     job('bolt2', 'Get the rounded bolt out', 'sensor-off');
     lead('bolt2', 'extractor', 'Buy a bolt extractor', 'you', 'sure', 'place:Tool Shop');
-    say('Bolt 2', 'The socket slips. The bolt head is rounded off. Brilliant.');
+    say('Bolt 2', `The ${tenTool()} slips. The bolt head is rounded off. Brilliant.`);
   },
   nut3() {
     if (!haveTen()) return whatSize('n3');
@@ -2401,12 +2439,39 @@ const LOOKS = {
   'Manuals': 'Haynes-style manuals: the diesel, the old model, one in German. The page you need is stuck to the next one with oil.',
   'Parts boxes': 'Old parts, wrong parts, returns you never sent back, and a box of hundreds of screws.'
 };
-// The end of branch 1: the red light goes off, and another one comes on
-const ABS_LOOK_MS = 2800;                                              // how long you look at the orange light before anything's said
+// The end of branch 1 (Steve): the red light goes off; he punches the air (the victory still); back on the dash, where
+// nothing can be tapped; 4 seconds later a red warning triangle starts blinking, with a beep each time; 6 seconds of
+// that, then the angry still, then what happened
+const END_LOOK_MS = 4000;                                              // back on the dash, all quiet, before the warning light
+const END_BEEPS_MS = 6000;                                             // the warning light blinking and beeping, before the angry still
+let ENDING = null;                                                     // the end playing out: { warnAt } (null: it isn't). Nothing can be tapped while it is
+function endingStarts() {
+  ENDING = { warnAt: null };
+  flashStill('victory', endingLooks);                                  // YESSS!
+}
+// Back on the dash: all quiet, for now
+function endingLooks() {
+  render();                                                            // the dash, with nothing to tap
+  setTimeout(endingWarns, END_LOOK_MS);
+}
+// The red warning triangle comes on, blinking and beeping (drawn by the dash: car.js)
+function endingWarns() {
+  if (!ENDING) return;                                                 // (a new game was started)
+  ENDING.warnAt = performance.now();
+  setTimeout(endingStill, END_BEEPS_MS);
+}
+// Then the angry still, and what happened
+function endingStill() {
+  if (!ENDING) return;
+  flashStill('abs', () => {
+    ENDING = null;                                                     // the dash can be tapped again once it's been said
+    finishBranch();
+  });
+}
 function finishBranch() {
   finishJob('light', 'THE RED LIGHT IS OFF!');
   closeLead('test', 'ok');
-  job('abs', 'Get the ABS light off', null);
-  note('abs', 'It came on the moment the red one went off.', 'x');
-  say('It starts…', 'The red light goes OFF.\n\nYou punch the air.\n\nThen the orange ABS light comes ON.\n\n(That\'s the end of branch 1. More branches next.)');
+  job('abs', 'Get the red warning light off', null);
+  note('abs', 'A red warning triangle came on a few seconds after the red one went off. It beeps.', 'x');
+  say('It starts…', 'The red light goes OFF.\n\nYou punch the air.\n\nThen a red warning triangle starts flashing. And beeping.\n\n(That\'s the end of branch 1. More branches next.)');
 }

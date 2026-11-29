@@ -1,0 +1,125 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Bland Quest Auto: the wife out in the back garden on her sun lounger: sunglasses, a cocktail and the sun umbrella.
+     Same 1980s action-anime look as the other stills. Flashed up the first time you find her out there (story.js). -->
+<svg id="sunbathe" viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The wife lying back on her sun lounger under the sun umbrella, in sunglasses, holding up a cocktail">
+  <style>
+    .o { stroke: #3a1a2a; stroke-width: 3.5; stroke-linejoin: round; stroke-linecap: round; }
+    .t { stroke: #3a1a2a; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; fill: none; }
+  </style>
+  <defs>
+    <linearGradient id="s-sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1e8ee8"/><stop offset=".7" stop-color="#7cd0ff"/><stop offset="1" stop-color="#d8f4ff"/></linearGradient>
+    <linearGradient id="s-lawn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5ac04a"/><stop offset="1" stop-color="#2e7a2a"/></linearGradient>
+    <linearGradient id="s-suit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4a6a"/><stop offset=".55" stop-color="#d81a4a"/><stop offset="1" stop-color="#9a0c34"/></linearGradient>
+    <linearGradient id="s-shades" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5fa8"/><stop offset=".5" stop-color="#2a1550"/><stop offset="1" stop-color="#46e0ff"/></linearGradient>
+    <radialGradient id="s-sun" cx="860" cy="70" r="200" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#fff8c0"/><stop offset=".25" stop-color="#ffe060" stop-opacity=".9"/><stop offset="1" stop-color="#ffe060" stop-opacity="0"/></radialGradient>
+    <radialGradient id="s-vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#140a28" stop-opacity="0"/><stop offset="1" stop-color="#140a28" stop-opacity=".45"/></radialGradient>
+    <filter id="s-grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .16"/></feComponentTransfer></filter>
+  </defs>
+
+  <!-- a blazing blue sky and the sun, the fence, the lawn in stripes -->
+  <rect width="960" height="540" fill="url(#s-sky)"/>
+  <rect width="960" height="540" fill="url(#s-sun)"/>
+  <circle cx="860" cy="70" r="46" fill="#fff6b0" class="o" stroke="#e0a020"/>
+  <g stroke="#fff2a0" stroke-width="6" stroke-linecap="round" opacity=".8">
+    <path d="M860,4 L860,-20 M926,70 L950,70 M906,116 L924,134 M906,24 L924,6 M814,116 L796,134 M794,70 L770,70"/>
+  </g>
+  <g class="t" stroke="#5a3a20">
+    <rect x="-10" y="250" width="980" height="90" fill="#a8703a"/>
+    <path d="M40,250 L40,340 M100,250 L100,340 M160,250 L160,340 M220,250 L220,340 M280,250 L280,340 M340,250 L340,340 M400,250 L400,340 M460,250 L460,340 M520,250 L520,340 M580,250 L580,340 M640,250 L640,340 M700,250 L700,340 M760,250 L760,340 M820,250 L820,340 M880,250 L880,340 M940,250 L940,340"/>
+  </g>
+  <g fill="#e04a8a"><circle cx="70" cy="330" r="9"/><circle cx="190" cy="326" r="8"/><circle cx="560" cy="330" r="9"/><circle cx="860" cy="328" r="8"/></g>
+  <g fill="#ffd030"><circle cx="120" cy="334" r="7"/><circle cx="610" cy="334" r="7"/><circle cx="910" cy="334" r="7"/></g>
+  <rect y="340" width="960" height="200" fill="url(#s-lawn)"/>
+  <g fill="#6ad05a" opacity=".55"><path d="M0,360 L960,360 L960,388 L0,388 Z M0,420 L960,420 L960,452 L0,452 Z M0,490 L960,490 L960,524 L0,524 Z"/></g>
+
+  <!-- the sun umbrella: red and white stripes, its pole down behind the lounger -->
+  <path class="o" fill="#d8d8d0" d="M662,396 L670,396 L640,140 L632,140 Z"/>
+  <g class="o">
+    <path fill="#e8283a" d="M636,96 L400,190 C430,200 470,204 500,200 Z"/>
+    <path fill="#fff4e8" d="M636,96 L500,200 C540,212 580,214 616,210 Z"/>
+    <path fill="#e8283a" d="M636,96 L616,210 C656,214 700,212 736,204 Z"/>
+    <path fill="#fff4e8" d="M636,96 L736,204 C776,200 812,194 846,186 Z"/>
+    <path fill="#e8283a" d="M636,96 L846,186 C870,180 890,172 900,166 Z"/>
+  </g>
+  <path fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".6" d="M600,118 C560,140 520,160 470,182"/>
+  <circle cx="636" cy="94" r="8" fill="#ffd030" class="o"/>
+  <!-- its shade on the lawn -->
+  <ellipse cx="600" cy="440" rx="330" ry="40" fill="#1e5a1e" opacity=".35"/>
+
+  <!-- the sun lounger: a white frame, a stripy cushion; the back tilted up at the left -->
+  <g class="o">
+    <path fill="#f4f4ec" d="M210,250 L238,244 L330,408 L300,414 Z"/>
+    <path fill="#f4f4ec" d="M300,404 L760,404 L760,420 L300,420 Z"/>
+    <path fill="#f4f4ec" d="M320,420 L334,420 L326,492 L312,492 Z M720,420 L734,420 L742,492 L728,492 Z"/>
+    <path fill="#3ab0c8" d="M226,248 L252,242 L334,392 L770,392 L770,406 L310,406 Z"/>
+  </g>
+  <path fill="none" stroke="#fff" stroke-width="6" opacity=".8" d="M240,262 L318,398 M420,398 L420,406 M520,398 L520,406 M620,398 L620,406 M720,398 L720,406"/>
+
+  <!-- her little table, and the jug of it -->
+  <g class="o">
+    <path fill="#f4f4ec" d="M800,420 L900,420 L900,432 L800,432 Z"/>
+    <path fill="#f4f4ec" d="M844,432 L856,432 L856,500 L844,500 Z"/>
+    <path fill="#ff9a30" opacity=".85" d="M820,360 L852,360 L856,418 L816,418 Z"/>
+    <path class="t" d="M852,372 C868,376 868,402 852,406"/>
+  </g>
+  <rect x="822" y="372" width="28" height="10" fill="#fff" opacity=".45"/>
+
+  <!-- HER, lying back -->
+  <g id="s-her">
+    <!-- the far leg, straight out along the lounger -->
+    <path class="o" fill="#e8a882" d="M420,372 C480,368 560,376 640,378 C680,379 708,382 728,384 L740,374 C752,372 760,382 756,392 C742,398 718,398 700,396 C640,396 560,396 480,396 C450,396 428,394 418,390 Z"/>
+    <!-- the near leg, knee up -->
+    <path class="o" fill="#f0b896" d="M410,360 C450,340 490,316 520,300 C540,292 556,300 560,316 C570,340 590,362 610,378 C620,386 630,390 640,388 C652,386 660,394 652,402 C636,406 616,404 600,398 C574,384 550,360 534,336 C506,354 470,376 430,392 Z"/>
+    <path fill="none" stroke="#fff6d0" stroke-width="3" stroke-linecap="round" opacity=".9" d="M450,340 C480,322 506,308 524,300 M562,320 C574,342 590,360 608,374"/>
+    <path fill="#e0304a" d="M640,390 l4,-6 4,6 Z M648,394 l4,-6 4,6 Z" class="t" stroke-width="1.2"/>
+    <!-- the swimsuit: hot red, high cut -->
+    <path class="o" fill="url(#s-suit)" d="M300,282 C330,270 360,276 380,296 C400,318 414,342 430,366 C420,384 400,394 380,394 C360,380 348,360 340,336 C330,320 312,312 296,306 Z"/>
+    <path fill="#fff" opacity=".45" d="M318,284 C340,280 360,290 372,306 C356,296 338,290 318,290 Z"/>
+    <!-- her body above it: shoulders against the lounger's back -->
+    <path class="o" fill="#f0b896" d="M262,268 C276,258 294,262 306,276 L300,290 C288,288 276,290 268,296 Z"/>
+    <!-- the arm behind her head -->
+    <path class="o" fill="#f0b896" d="M270,276 C256,256 240,232 236,212 C234,202 244,196 252,202 C258,220 270,240 284,260 Z"/>
+    <!-- her head, tipped back to the sun -->
+    <g transform="rotate(-18 262 236)">
+      <path class="o" fill="#3a2010" d="M226,236 C220,206 236,184 262,182 C288,182 302,202 298,228 C290,214 280,206 262,206 C246,210 236,222 226,236 Z"/>
+      <path class="o" fill="#f0b896" d="M238,228 C236,252 246,272 264,278 C282,272 292,252 290,228 C290,208 278,198 264,198 C250,198 238,208 238,228 Z"/>
+      <ellipse cx="250" cy="250" rx="7" ry="4" fill="#ff7a8a" opacity=".4"/>
+      <ellipse cx="280" cy="250" rx="7" ry="4" fill="#ff7a8a" opacity=".4"/>
+      <!-- the sunglasses: big, pink and blue -->
+      <path class="o" fill="url(#s-shades)" stroke-width="3" d="M240,228 C242,220 258,220 262,228 C262,238 252,242 246,240 C240,238 238,234 240,228 Z"/>
+      <path class="o" fill="url(#s-shades)" stroke-width="3" d="M268,228 C272,220 288,220 290,228 C292,234 288,240 282,240 C274,242 268,238 268,228 Z"/>
+      <path class="t" d="M262,228 L268,228 M240,228 L232,224 M290,228 L296,224"/>
+      <path fill="#fff" opacity=".8" d="M246,226 L254,226 L248,232 Z M274,226 L282,226 L276,232 Z"/>
+      <!-- a smile -->
+      <path fill="#c8203a" class="t" stroke-width="1.6" d="M254,260 C260,266 270,266 276,260 C270,262 260,262 254,260 Z"/>
+      <!-- her hair, spread out on the cushion -->
+      <path class="o" fill="#3a2010" d="M236,214 C226,236 216,262 206,282 C220,280 234,266 240,248 Z"/>
+      <path fill="none" stroke="#8ff0ff" stroke-width="2.5" stroke-linecap="round" opacity=".85" d="M292,206 C286,192 274,186 262,186"/>
+    </g>
+    <!-- the arm holding up her cocktail -->
+    <path class="o" fill="#f0b896" d="M300,292 C330,306 356,314 372,300 C380,290 390,276 396,262 L408,268 C402,286 392,304 380,316 C360,334 326,324 294,306 Z"/>
+    <path class="o" fill="#f0b896" d="M392,262 C398,252 410,252 414,260 C412,270 404,274 396,272 Z"/>
+    <!-- the cocktail: a tall glass, something orange, a paper umbrella and a cherry -->
+    <path class="o" fill="#ffffff" fill-opacity=".35" d="M388,186 L432,186 L420,252 L400,252 Z"/>
+    <path fill="#ff8a20" opacity=".9" d="M392,204 L428,204 L419,250 L401,250 Z"/>
+    <path fill="#ffd040" opacity=".8" d="M394,214 L426,214 L424,226 L396,226 Z"/>
+    <path class="t" stroke="#d81a4a" stroke-width="3" d="M418,192 L444,150"/>
+    <path class="o" fill="#ff5fa8" d="M424,150 C432,132 458,130 466,148 C456,144 434,146 424,150 Z"/>
+    <path class="t" stroke-width="1.8" d="M445,138 L436,149 M445,138 L455,147"/>
+    <circle cx="398" cy="190" r="8" fill="#e0103a" class="o"/>
+    <path class="t" stroke-width="2" d="M398,182 C400,172 406,166 412,164"/>
+    <path fill="#fff" opacity=".75" d="M394,192 C398,196 404,212 402,244 L396,244 C398,214 394,200 394,192 Z"/>
+    <!-- sparkles off her glass and her shades -->
+    <g fill="#fff">
+      <path d="M452,196 l4,12 12,4 -12,4 -4,12 -4,-12 -12,-4 12,-4 Z"/>
+      <path d="M318,186 l3,9 9,3 -9,3 -3,9 -3,-9 -9,-3 9,-3 Z"/>
+    </g>
+  </g>
+
+  <!-- the bliss of it -->
+  <text x="520" y="300" transform="rotate(-6 520 300)" font-family="Impact, 'Arial Black', sans-serif" font-size="70" font-style="italic" fill="#ff5fa8" opacity=".9">AAAHHH...</text>
+  <text x="514" y="294" transform="rotate(-6 514 294)" font-family="Impact, 'Arial Black', sans-serif" font-size="70" font-style="italic" fill="#fff2a0" stroke="#3a1a2a" stroke-width="6" paint-order="stroke">AAAHHH...</text>
+
+  <rect width="960" height="540" filter="url(#s-grain)"/>
+  <rect width="960" height="540" fill="url(#s-vig)"/>
+</svg>

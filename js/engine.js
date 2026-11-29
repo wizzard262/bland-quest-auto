@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v122';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v123';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -435,6 +435,7 @@ function load() {
       const tyres = renamed.split('the Tyre Place').join(TYRE_SHOP).split('Tyre Place').join(TYRE_SHOP);   // …and before the Tyre Place was renamed
       S = Object.assign(freshState(), JSON.parse(tyres));
       delete S.flags.onFloor;                                          // reloaded while asleep on the floor: he's up
+      delete S.flags.wifeWatches; delete S.flags.wifeOffToBed;         // (and she's not stood over him)
       if (S.road && S.road.spareOn) S.road = { spare: false, walked: false, second: true };   // reloaded as you drove off on the spare: the second flat
       if (S.road && S.road.fitted) S.road = null;                      // reloaded as the wife was driving off (lift.js): she's gone
       if (S.flags.sensorOut) S.flags.boxOff = true;                    // saved before the sensor came off in its box: the box is off too
@@ -449,6 +450,7 @@ function load() {
 function newGame() {
   S = freshState();
   DIALOG = null;
+  ENDING = null;                                                   // (the end of branch 1, if it was playing: story.js)
   STORY_START();
   save();
   render();
@@ -504,6 +506,7 @@ function render() {
   // the action buttons under the picture
   const acts = scr.actions ? scr.actions() : [];
   actsBar.innerHTML = acts.map(a => `<button data-act="${a.act}"${a.pulse ? ' class="pulse"' : ''}>${a.label}</button>`).join('');
+  if (ENDING) lockForEnding();                                     // the end of branch 1 playing out: nothing to tap
   // a dialog, if one is open
   if (!DIALOG && !ANIM && QUEUE.length) { const q = QUEUE.shift(); DIALOG = { title: q.title, body: q.body, options: [{ label: 'OK', run: () => {} }] }; }
   if (DIALOG && !ANIM) {                  // a dialog waits until a moment has finished playing
@@ -524,6 +527,12 @@ function render() {
   save();
   soundScene(S.screen, !!S.flags.running);
   loseItIfDue();
+}
+
+// The end of branch 1 playing: no tap areas, no Back, no buttons (only a dialog, if one's up, can be tapped)
+function lockForEnding() {
+  stage.querySelectorAll('.hs, .lab, .back, .go').forEach(el => el.remove());
+  actsBar.innerHTML = '';
 }
 
 // =====================================================================
@@ -676,9 +685,9 @@ stage.addEventListener('pointermove', e => {
 // The breath test: press and hold to blow; let go and it reads (after the click, so the click doesn't close what it says)
 stage.addEventListener('pointerdown', e => { if (S.screen === 'breath' && !DIALOG && !ANIM && !e.target.closest('button, .dlg')) breathDown(); });
 addEventListener('pointerup', () => { if (S.screen === 'breath') setTimeout(breathUp, 0); });
-// Looking under something: the pointer aims the torch beam
+// Looking under something: the pointer aims the torch beam (it keeps moving while a find is shown or the spider runs: Steve)
 stage.addEventListener('pointermove', e => {
-  if (S.screen !== 'lookunder' || DIALOG) return;
+  if (S.screen !== 'lookunder') return;
   const [x, y] = picturePoint(e);
   BEAM = { x: Math.max(0, Math.min(W, x)), y: Math.max(150, Math.min(H, y)) };   // on the floor
   underBeamMoved();

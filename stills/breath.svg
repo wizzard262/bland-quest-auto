@@ -1,74 +1,59 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Bland Quest Auto: pulled over after the pub, blowing into the breathalyser. A big still in the same 1980s action-anime
-     look as the kick. Flashed up in the game at the breath test; also on cutscenes.html. -->
-<svg id="breath" viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Cheeks puffed out, blowing into the police breathalyser; its lights climb to red; blue lights behind">
+<!-- Bland Quest Auto: pulled over after the pub: the breathalyser's reading, huge, in a police glove: FAIL. Him behind it,
+     cheeks out, sweating (Steve picked this one, option A). Flashed up in the game at the breath test; also on cutscenes.html. -->
+<svg id="breath" viewBox="0 0 960 540" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The breathalyser, huge in a police glove, reads FAIL, every light up to red; behind it he blows, cheeks out">
   <style>
     .o { stroke: #1c1028; stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
     .t { stroke: #1c1028; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; fill: none; }
   </style>
   <defs>
-    <linearGradient id="b-night" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#10184a"/><stop offset="1" stop-color="#2a0e3a"/></linearGradient>
-    <radialGradient id="b-blue" cx="180" cy="120" r="420" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#46a0ff" stop-opacity=".95"/><stop offset=".4" stop-color="#2a5aff" stop-opacity=".35"/><stop offset="1" stop-color="#2a5aff" stop-opacity="0"/></radialGradient>
-    <radialGradient id="b-red" cx="820" cy="90" r="320" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff4a6a" stop-opacity=".7"/><stop offset="1" stop-color="#ff4a6a" stop-opacity="0"/></radialGradient>
-    <linearGradient id="b-shades" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5fa8"/><stop offset=".5" stop-color="#2a1550"/><stop offset="1" stop-color="#46e0ff"/></linearGradient>
-    <pattern id="b-check" width="24" height="24" patternUnits="userSpaceOnUse"><rect width="24" height="24" fill="#f4f4f0"/><rect width="12" height="12" fill="#1c3a8a"/><rect x="12" y="12" width="12" height="12" fill="#1c3a8a"/></pattern>
-    <radialGradient id="b-vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#140a28" stop-opacity="0"/><stop offset="1" stop-color="#140a28" stop-opacity=".6"/></radialGradient>
-    <filter id="b-grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .16"/></feComponentTransfer></filter>
+    <linearGradient id="a-night" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0e1a5a"/><stop offset="1" stop-color="#3a0c2a"/></linearGradient>
+    <radialGradient id="a-blue" cx="120" cy="80" r="420" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#46a0ff" stop-opacity=".9"/><stop offset="1" stop-color="#2a5aff" stop-opacity="0"/></radialGradient>
+    <radialGradient id="a-red" cx="880" cy="80" r="360" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff3a4a" stop-opacity=".85"/><stop offset="1" stop-color="#ff3a4a" stop-opacity="0"/></radialGradient>
+    <radialGradient id="a-glow" cx="600" cy="300" r="200" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#ff2030" stop-opacity=".7"/><stop offset="1" stop-color="#ff2030" stop-opacity="0"/></radialGradient>
+    <linearGradient id="a-shades" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5fa8"/><stop offset=".5" stop-color="#2a1550"/><stop offset="1" stop-color="#46e0ff"/></linearGradient>
+    <filter id="a-blur"><feGaussianBlur stdDeviation="3"/></filter>
+    <radialGradient id="a-vig" cx=".5" cy=".5" r=".75"><stop offset=".55" stop-color="#140a28" stop-opacity="0"/><stop offset="1" stop-color="#140a28" stop-opacity=".5"/></radialGradient>
+    <filter id="a-grain"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix type="saturate" values="0"/><feComponentTransfer><feFuncA type="table" tableValues="0 .16"/></feComponentTransfer></filter>
   </defs>
+  <rect width="960" height="540" fill="url(#a-night)"/>
+  <rect width="960" height="540" fill="url(#a-blue)"/>
+  <rect width="960" height="540" fill="url(#a-red)"/>
 
-  <!-- night, and the police lights flashing blue and red -->
-  <rect width="960" height="540" fill="url(#b-night)"/>
-  <rect width="960" height="540" fill="url(#b-blue)"/>
-  <rect width="960" height="540" fill="url(#b-red)"/>
-  <g stroke="#9fd0ff" stroke-width="6" stroke-linecap="round" opacity=".55">
-    <path d="M180,120 L60,40 M180,120 L40,150 M180,120 L120,260 M180,120 L300,30 M180,120 L330,180"/>
+  <!-- him, behind, a little soft: cheeks blown right out, sweat flying -->
+  <g filter="url(#a-blur)" opacity=".9">
+    <path class="o" fill="#e04838" d="M100,540 C110,460 160,420 230,410 C300,420 350,460 360,540 Z"/>
+    <path class="o" fill="#c88a6e" d="M205,370 L255,370 L255,420 L205,420 Z"/>
+    <path class="o" fill="#e8b090" d="M150,260 C150,190 190,150 232,150 C276,150 312,190 312,260 C312,330 280,380 232,384 C186,380 150,330 150,260 Z"/>
+    <circle cx="160" cy="300" r="46" fill="#f0a890" class="o"/>
+    <circle cx="304" cy="300" r="46" fill="#f0a890" class="o"/>
+    <path class="o" fill="#603818" d="M146,236 C140,170 186,130 234,130 C282,130 322,170 316,236 C302,196 270,180 234,180 C196,180 162,196 146,236 Z"/>
+    <path class="o" fill="#f4f4f0" d="M148,214 C190,192 276,192 316,214 L314,232 C276,212 190,212 150,232 Z"/>
+    <path class="o" fill="url(#a-shades)" d="M170,250 C180,238 210,238 220,252 C218,270 204,278 188,276 C174,274 166,262 170,250 Z"/>
+    <path class="o" fill="url(#a-shades)" d="M244,252 C254,238 284,238 294,250 C298,262 290,274 276,276 C260,278 246,270 244,252 Z"/>
   </g>
+  <g fill="#9fe8ff" class="t" stroke-width="2"><path d="M330,190 C340,176 344,170 350,166 C352,178 346,190 330,190 Z"/><path d="M120,200 C108,188 104,180 102,172 C114,176 122,186 120,200 Z"/></g>
 
-  <!-- his car door: he's sat in the driver's seat, window down -->
-  <path class="o" fill="#3c78c8" d="M300,560 L320,300 C324,280 340,268 360,268 L960,268 L960,560 Z"/>
-  <path class="o" fill="#203048" d="M330,300 C334,286 346,280 360,280 L960,280 L960,296 L330,312 Z"/>
-  <path class="t" stroke="#285094" d="M340,420 L960,410"/>
-
-  <!-- him: leaning out, cheeks puffed out, blowing for all he's worth -->
-  <g id="b-hero">
-    <path class="o" fill="#e04838" d="M420,560 C420,470 450,420 520,404 C580,392 640,404 680,440 L700,560 Z"/>
-    <path fill="none" stroke="#ff8a70" stroke-width="4" stroke-linecap="round" d="M530,412 C570,404 620,410 660,436"/>
-    <path class="o" fill="#c88a6e" d="M520,352 L576,352 L572,410 L524,410 Z"/>
-    <path class="o" fill="#e8b090" d="M466,250 C466,196 504,164 548,164 C594,164 630,198 630,250 C630,304 598,350 548,350 C498,350 466,304 466,250 Z"/>
-    <!-- the cheeks, blown out round as balloons -->
-    <circle cx="498" cy="290" r="38" fill="#f0a888" class="o"/>
-    <circle cx="600" cy="290" r="38" fill="#f0a888" class="o"/>
-    <ellipse cx="486" cy="278" rx="12" ry="7" fill="#fff" opacity=".45"/>
-    <ellipse cx="588" cy="278" rx="12" ry="7" fill="#fff" opacity=".45"/>
-    <path class="o" fill="#603818" d="M462,240 C456,186 496,150 548,150 C602,150 640,186 634,240 C620,212 590,196 548,196 C506,196 476,212 462,240 Z"/>
-    <path class="o" fill="#f4f4f0" d="M466,214 C494,194 602,194 630,214 L628,230 C600,212 496,212 468,230 Z"/>
-    <!-- the aviators, steamed up -->
-    <path class="o" fill="url(#b-shades)" stroke-width="3" d="M492,238 C506,230 528,230 536,240 C534,256 524,264 510,262 C498,260 490,250 492,238 Z"/>
-    <path class="o" fill="url(#b-shades)" stroke-width="3" d="M560,240 C568,230 590,230 604,238 C606,250 598,260 586,262 C572,264 562,256 560,240 Z"/>
-    <path class="t" d="M536,240 L560,240"/>
-    <path fill="#fff" opacity=".5" d="M498,244 L520,240 L500,256 Z M566,244 L588,240 L568,256 Z"/>
-    <!-- sweat -->
-    <path class="o" fill="#9fe8ff" d="M462,206 C456,220 456,228 462,232 C468,228 468,220 462,206 Z"/>
-    <path class="o" fill="#9fe8ff" d="M640,224 C634,238 634,246 640,250 C646,246 646,238 640,224 Z"/>
+  <!-- the device, huge, in a black police glove, the red glow off it -->
+  <rect width="960" height="540" fill="url(#a-glow)"/>
+  <path class="o" fill="#1a1a20" d="M960,430 C900,440 840,450 790,440 C760,430 740,400 744,370 L800,360 C830,380 880,384 960,370 Z"/>
+  <path class="o" fill="#f0c020" d="M430,170 L760,150 C782,150 796,164 798,186 L812,410 C814,432 800,446 778,448 L470,466 C448,468 434,454 432,432 L414,194 C412,182 418,172 430,170 Z"/>
+  <path fill="#fff" opacity=".35" d="M440,186 L752,166 L756,190 L444,210 Z"/>
+  <path class="o" fill="#1a2018" d="M462,204 L760,186 L768,316 L470,334 Z"/>
+  <!-- the lights along the top of the screen: green, amber, then red, all lit -->
+  <g class="t" stroke-width="2">
+    <circle cx="500" cy="232" r="13" fill="#40e060"/><circle cx="540" cy="230" r="13" fill="#40e060"/><circle cx="580" cy="228" r="13" fill="#ffd030"/>
+    <circle cx="620" cy="226" r="13" fill="#ffa020"/><circle cx="660" cy="224" r="13" fill="#ff3030"/><circle cx="700" cy="222" r="13" fill="#ff3030"/><circle cx="738" cy="220" r="13" fill="#ff3030"/>
   </g>
-
-  <!-- the policeman's arm, from the left: black sleeve, chequered cuff band, holding the breathalyser to his lips -->
-  <path class="o" fill="#1a1a24" d="M-20,380 C80,360 220,330 380,318 L392,360 C240,374 100,410 -20,440 Z"/>
-  <path fill="url(#b-check)" class="t" d="M300,326 L330,322 L338,364 L308,368 Z"/>
-  <rect x="368" y="300" width="54" height="56" rx="14" fill="#e8b090" class="o"/>
-  <!-- the breathalyser: yellow, a row of lights from green to red, its mouthpiece in his mouth -->
-  <rect x="404" y="270" width="96" height="70" rx="12" fill="#f8d038" class="o"/>
-  <rect x="414" y="282" width="76" height="26" rx="5" fill="#0a2a20" class="t"/>
-  <circle cx="424" cy="295" r="5" fill="#40e070"/><circle cx="438" cy="295" r="5" fill="#a0e040"/><circle cx="452" cy="295" r="5" fill="#f8d038"/>
-  <circle cx="466" cy="295" r="5" fill="#ff8a30"/><circle cx="480" cy="295" r="6" fill="#ff3a3a"/>
-  <circle cx="480" cy="295" r="12" fill="#ff3a3a" opacity=".35"/>
-  <text x="452" y="330" text-anchor="middle" font-family="Arial Black, Impact, sans-serif" font-size="14" fill="#1c1028">FAIL</text>
-  <path class="o" fill="#f4f4f0" d="M498,296 L540,300 L540,312 L498,316 Z"/>
-
-  <!-- the sound of it -->
-  <text x="610" y="130" transform="rotate(-8 610 130)" font-family="Impact, 'Arial Black', sans-serif" font-size="100" font-style="italic" fill="#46a0ff" opacity=".9">PFFFF…</text>
-  <text x="602" y="122" transform="rotate(-8 602 122)" font-family="Impact, 'Arial Black', sans-serif" font-size="100" font-style="italic" fill="#ffe14a" stroke="#1c1028" stroke-width="7" paint-order="stroke">PFFFF…</text>
-
-  <rect width="960" height="540" filter="url(#b-grain)"/>
-  <rect width="960" height="540" fill="url(#b-vig)"/>
+  <text x="486" y="304" transform="rotate(-3.5 486 304)" font-family="'Courier New', monospace" font-weight="bold" font-size="62" fill="#ff3030">FAIL</text>
+  <text x="664" y="296" transform="rotate(-3.5 664 296)" font-family="'Courier New', monospace" font-weight="bold" font-size="30" fill="#ff8080">0.92</text>
+  <path class="o" fill="#f4f4f0" d="M412,240 L330,250 L330,272 L414,264 Z"/>
+  <rect x="470" y="356" width="80" height="40" rx="10" fill="#2a2a30" class="o" transform="rotate(-3.5 510 376)"/>
+  <rect x="580" y="350" width="80" height="40" rx="10" fill="#2a2a30" class="o" transform="rotate(-3.5 620 370)"/>
+  <!-- the glove's fingers round it -->
+  <path class="o" fill="#1a1a20" d="M760,330 C790,320 820,332 818,356 C800,368 780,368 762,360 Z M770,380 C800,374 826,388 822,410 C804,420 782,418 766,410 Z"/>
+  <!-- the sound -->
+  <text x="40" y="500" transform="rotate(-6 40 500)" font-family="Impact, 'Arial Black', sans-serif" font-size="88" font-style="italic" fill="#ff3a4a" stroke="#1c1028" stroke-width="7" paint-order="stroke">BEEP BEEP BEEP</text>
+  <rect width="960" height="540" filter="url(#a-grain)"/>
+  <rect width="960" height="540" fill="url(#a-vig)"/>
 </svg>

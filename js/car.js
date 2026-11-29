@@ -404,7 +404,7 @@ SCREENS.dash = {
     warnLight(...DASH.gear, 'gear', C.red, on && !S.flags.fitted);   // …except the red one
     warnLight(...DASH.engine, 'engine', C.warm, check);
     warnLight(...DASH.battery, 'battery', C.red, check); warnLight(...DASH.oil, 'oil', C.red, check);
-    warnLight(...DASH.abs, 'abs', C.warm, on && !!S.flags.fitted);
+    warnLight(...DASH.abs, 'warn', C.red, false);                      // the warning triangle, unlit (it blinks: dashWarning)
     // the steering wheel, the horn (a little trumpet) in the middle
     const [wx, wy] = WHEEL;
     for (let r = 64; r < 74; r++) ring(wx, wy, r, r < 66 || r > 71 ? hex('#121214') : hex('#1c1d20'));
@@ -463,6 +463,7 @@ SCREENS.dash = {
     tip("Driver's seat", S.flags.running ? 'Engine running.' : ['Key at 0: off. Tap the key to turn it.', 'Key at I: radio on.', 'Key at II: dash lights on. Tap again to start.', ''][S.key], 1, 8);
     hud();
   },
+  animate() { dashWarning(); },                                     // the red warning triangle, blinking and beeping (once it's on)
   actions() {
     const a = [];
     if (!S.flags.readerIn && ownedPlugs().length) a.push({ label: 'Try a reader in the port', act: 'port' });   // got a reader: try its plug
@@ -472,6 +473,22 @@ SCREENS.dash = {
   }
 };
 
+// The red warning triangle (Steve): after the new sensor, with the engine running, it blinks (a second on, a second off)
+// and beeps each time it comes on: a mid beep, like the breath test's
+const WARN_BLINK_MS = 1000;                                          // on this long, then off this long
+const WARN_BEEP = 4;                                                 // which of the breath test's beeps (0 low to 9 high)
+let WARN_LAST = null;                                                // the last blink it beeped for
+const warningOn = () => !!S.flags.fitted && !!S.flags.running && (!ENDING || !!ENDING.warnAt);   // (in the ending: only once it's come on)
+function dashWarning() {
+  if (!warningOn()) return;
+  const from = ENDING ? ENDING.warnAt : 0;                           // when it started blinking
+  const n = Math.floor((performance.now() - from) / WARN_BLINK_MS);  // how many halves of a blink so far
+  const lit = n % 2 === 0;                                           // on, off, on, off…
+  warnLight(...DASH.abs, 'warn', C.red, lit);
+  const blink = from + ':' + n;                                      // this blink
+  if (lit && blink !== WARN_LAST) { WARN_LAST = blink; breathBeep(WARN_BEEP); }   // a beep as it comes on
+}
+
 // =====================================================================
 // THE GLOVE BOX: on the far left of the dashboard. Open it: useless car things, each with a line when you tap it
 // =====================================================================
@@ -480,7 +497,7 @@ const GLOVE_BOX = [4, 116, 50, 40];                                 // its lid, 
 const GLOVE_THINGS = [
   ['Ice scraper', 'An ice scraper, snapped clean in half. Both halves are here. Neither half scrapes.', [84, 112, 92, 60]],
   ['Tyre pressure gauge', 'A tyre pressure gauge. You press it on a tyre: 0 PSI. You press it on your thumb: 0 PSI.', [190, 104, 84, 50]],
-  ['Torch', 'A torch. Click. Nothing. Click click. The batteries inside have gone furry.', [286, 116, 92, 40]]
+  ['Torch', 'A torch. Click. Nothing. Click click. The switch flops about and the batteries inside have gone furry. It\'s broken.', [286, 116, 92, 40]]
 ];
 const GAUGE_NAME = 'Tyre pressure gauge';
 // The tyre pressure gauge in the glove box: it can go on the garage shelf (then it's on the spare whenever you open the boot)
@@ -490,14 +507,22 @@ function gloveGauge() {
     { label: 'Leave it', run() {} }
   ]);
 }
-// The torch in the glove box: dead, but it can go on the garage shelf
+// The torch in the glove box: broken, no use to anyone; it can go in the parts box (Steve)
 const GLOVE_TORCH = 'Torch (from the glove box)';
 function gloveTorch() {
   const [, words] = GLOVE_THINGS.find(t => t[0] === 'Torch');
   say('Torch', words, [
-    { label: 'Put it on the garage shelf', run() { S.flags.gloveTorch = true; sfx('click'); say('Torch', 'It goes on the garage shelf. Furry batteries and all.'); } },
+    { label: 'Chuck it in the parts box', run: binGloveTorch },
     { label: 'Leave it', run() {} }
   ]);
+}
+// Out of the glove box (or off the garage shelf, in an older game) and into the parts box
+function binGloveTorch() {
+  S.flags.gloveTorch = true;                                        // gone from the glove box
+  S.flags.gloveTorchBinned = true;                                  // not on the garage shelf either
+  junkIt('glove-torch');                                            // on top of the heap in the parts box
+  sfx('clink');
+  say('Torch', 'In the parts box it goes. Furry batteries and all.');
 }
 // The glove box's lid on the dashboard, shut
 function gloveBoxLid() {

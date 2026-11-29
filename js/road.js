@@ -11,8 +11,9 @@ const PUNCTURE_BY = 4;                                               // …and i
 const ROADSIDE = 'Mill Lane';                                       // where it happens
 const TYRE_SHOP = 'Worn Out and Tired';                             // the tyre shop (Steve's name for it)
 const WIFE_CAR = hex('#9a5ac8');                                    // her little purple car (lent to you while yours is stuck)
-// Is her car on its drive? Not when you need the bus to fetch yours: she's gone out in it (Steve). (Just fetched home drunk: it's there)
-const wifesCarHome = () => !S.flags.carAt || !!S.flags.drunkHome || !!S.flags.wifeWalksIn;
+// Is her car on its drive? Not when you need the bus to fetch yours: she's gone out in it (Steve). (Just fetched home drunk: it's there;
+// and it stays there the morning after, but she won't drive you to yours: you take the bus (Steve))
+const wifesCarHome = () => !S.flags.carAt || !!S.flags.drunkHome || !!S.flags.wifeWalksIn || !!S.flags.herCarStays;
 const WIFE_DRIVE = [-58, 70];                                         // where it lives: its own drive, the other side of the house
 const ROAD_VIEW = [250, 70];                                        // the roadside: the same street view as a shop front
 // The screens that need your car to be at home (in the garage)

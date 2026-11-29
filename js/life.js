@@ -158,9 +158,16 @@ function facingFor(a, b) {
   if (Math.abs(sx) > Math.abs(sy) * 1.5) return sx > 0 ? 'right' : 'left';
   return sy > 0 ? 'front' : 'back';
 }
+// Home from the pub: where she stands, in her nightie, watching him stagger in and fold up (Steve)
+const WIFE_WATCHING = [128, 62];
+const atBedside = () => Math.hypot(WIFE.pos[0] - BEDSIDE[0], WIFE.pos[1] - BEDSIDE[1]) < 0.5;
 function wifeMove(t) {
   if (WIFE.t0 === null) WIFE.t0 = t;
-  const toBed = ANIM && ((ANIM.kind === 'night' && S.flags.bedLate) || (isBedtime() && ANIM.kind === 'walk' && ANIM.to && ANIM.to[0] === 70 && ANIM.to[1] === 104));
+  if (S.flags.wifeWatches) {                                         // standing there, hand on her hip, till he's out cold
+    WIFE.pos = WIFE_WATCHING.slice(); WIFE.walk = undefined; WIFE.facing = 'front'; WIFE.sit = false; WIFE.hip = true; WIFE.last = t;
+    return;
+  }
+  const toBed = S.flags.wifeOffToBed || ANIM && ((ANIM.kind === 'night' && S.flags.bedLate) || (isBedtime() && ANIM.kind === 'walk' && ANIM.to && ANIM.to[0] === 70 && ANIM.to[1] === 104));   // (he's passed out: she walks off to bed)
   if (toBed) {                                                       // late, in her nightie, and you're off to bed: she follows you
     WIFE.sit = false; WIFE.hip = false;
     const dt = Math.min(0.1, t - WIFE.last), dx = BEDSIDE[0] - WIFE.pos[0], dy = BEDSIDE[1] - WIFE.pos[1], d = Math.hypot(dx, dy);
@@ -202,7 +209,9 @@ SCREENS.room.animate = function (t) {
   const nightHalf = goingToBed && (performance.now() - ANIM.t0) / ANIM.dur < 0.5;   // fading out (then black, then the morning fading in)
   if (goingToBed) sleepingHusband(t);                                 // going to bed: him, in bed beside her (not stood by it: Steve)
   const inBedWithYou = nightHalf && S.flags.bedLate;                 // you went to bed late (she's in her nightie): she comes too
-  if ((isAsleep() && !goingToBed) || inBedWithYou) {                 // late, or going to bed with you: in bed, fast asleep (it goes dark like that)
+  const inBedNow = S.flags.wifeOffToBed && atBedside();              // he's passed out and she's walked to the bed: she's in it
+  const upForHim = (S.flags.wifeWatches || S.flags.wifeOffToBed) && !inBedNow;   // home from the pub: she's up in her nightie, however late (the still: Steve)
+  if ((isAsleep() && !goingToBed && !upForHim) || inBedWithYou || inBedNow) {   // late, going to bed with you, or he's passed out and she's gone to bed: in bed, fast asleep
     sleepingWife(t);
     moveWifeTap([SLEEPING_HEAD[0] + 8, SLEEPING_HEAD[1]], [60, 10]);
     return;
@@ -591,9 +600,6 @@ const MOMENTS = {
     if (carryingTyre() && (S.screen === 'place' || S.screen === 'yard')) carriedTyre(m);       // with a tyre in his arms (road.js)
     inFront(a.screen, x, y);                                          // behind the car (or a wreck): it hides him
   },
-  absOn(p, t) {                                                       // the new sensor's in and the engine's running: the orange ABS light, on and staying on
-    warnLight(...DASH.abs, 'abs', C.warm, true);
-  },
   bolt1Out(p) {                                                       // the bolt winds out (anticlockwise) and comes free
     ratchet(194, 120, -2.4 + LOOSEN * p * 4, 80);                     // the ratchet, undoing it
     if (p > 0.6) nutAt(lerp(194, 150, (p - 0.6) / 0.4), lerp(120, 100, (p - 0.6) / 0.4), 8, LOOSEN * p * 12);   // the bolt, still unwinding as it comes away
@@ -765,8 +771,7 @@ const MOMENTS = {
     const rev = p < 0.3 ? Math.sin(p * 60) * 0.1 : p < 0.55 ? lerp(0, 1.6, (p - 0.3) / 0.25) : lerp(1.6, 0.55, ease((p - 0.55) / 0.45));
     dialNeedle(DASH.rpm, 2.5 + rev);
     if (S.flags.fitted) {
-      warnLight(...DASH.gear, 'gear', C.red, p < 0.45);                                                                  // the red light goes OFF…
-      warnLight(...DASH.abs, 'abs', C.warm, p > 0.62 && (p > 0.9 || Math.floor(p * 30) % 2 === 0));                     // …and the ABS light flicks ON
+      warnLight(...DASH.gear, 'gear', C.red, p < 0.45);                                                                  // the red light goes OFF
     }
   },
   clear(p) { warnLight(...DASH.gear, 'gear', C.red, p > 0.78); },

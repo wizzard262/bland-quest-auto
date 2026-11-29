@@ -333,7 +333,8 @@ const JUNKED = {
   'reader-cheap': ['The Zamanon code reader', 'reader', '"Fits all cars*". *Fits all lorries.'],
   'extractor-cheap': ['The cheap extractor (snapped)', 'extractor', 'Half of the cheap bolt extractor. The other half is still stuck in something.'],
   'sockets-zam': ['The Zamanon socket set (Whitworth)', 'sockets', '"108 pieces*". *Whitworth sizes. For a tractor from 1952.'],
-  'old-sensor': ['The old sensor', 'badsensor', 'The old sensor, its plug cut off. It was never the sensor anyway. Probably.']
+  'old-sensor': ['The old sensor', 'badsensor', 'The old sensor, its plug cut off. It was never the sensor anyway. Probably.'],
+  'glove-torch': ['The torch from the glove box', 'torch', 'Click. Nothing. Broken. The batteries have gone furry.']
 };
 // A thing found to be no good: its name, how it's drawn and what you think (the wrong sensors come from SENSORS)
 function junkedInfo(id) {
@@ -401,6 +402,13 @@ function drawJunked(j) {
     box(-14, -7, 14, 7, hex('#2e2e34'));                                      // its tray
     for (let k = 0; k < 6; k++) box(-12 + k * 4.4, -4, -9.5 + k * 4.4, 4, C.steel);   // the sockets, smallest to biggest
     box(-16, 9, 16, 11, C.red);                                               // the red catch strip along the front
+    return;
+  }
+  if (kind === 'torch') {                                                    // the broken torch: black body, a yellow head, dead glass, the red switch
+    box(-14, -4, 8, 4, hex('#1c1c1c'));                                       // its body
+    box(8, -6, 15, 6, hex('#d0a020'));                                        // its head
+    box(14, -4, 16, 4, hex('#5a5a40'));                                       // the glass, no light
+    box(-6, -5, -2, -3, C.red);                                               // the switch
     return;
   }
   if (kind === 'extractor') {                                                // the snapped extractor: a tapered spiral bit, its broken end bright
@@ -1029,7 +1037,7 @@ function storeList() {
   }
   if (S.inv.hammer && !(S.bought && S.bought['Claw hammer'])) list.push(['Claw hammer', 'hammer', 1]);   // bought before there was a basket
   if (!screwsOnFloor()) list.push([SCREW_JAR, 'jar', 1]);                           // the screw jar (not while its screws are all over the floor: screws.js)
-  if (S.flags.gloveTorch) list.push([GLOVE_TORCH, 'torch', 1]);                     // out of the glove box (car.js)
+  if (S.flags.gloveTorch && !S.flags.gloveTorchBinned) list.push([GLOVE_TORCH, 'torch', 1]);   // out of the glove box onto the shelf (older games: now it goes in the parts box, car.js)
   if (S.flags.meterOK && !S.flags.meterOut) list.push([METER_NAME, 'box', 1]);      // the multimeter, with its new battery in (not while it's out on the fuse box)
   if (S.flags.gloveGauge) list.push([GAUGE_NAME, 'gauge', 1]);                      // the tyre pressure gauge, out of the glove box
   if (S.flags.shedSaw) list.push([SHED_SAW, 'saw', 1]);                             // the rusty saw, out of the shed
@@ -1239,7 +1247,8 @@ Object.assign(ACTIONS, {
     S.basket = S.basket.filter(b => b.place !== S.place);
     const names = items.map(b => b.name).join(', ');
     const hammer = items.some(b => b.name === 'Claw hammer') ? boughtHammer() : '';
-    const sockets = items.some(b => b.name === SOCKET_SET) ? boughtSockets() : '';   // the 10 mm, at last (story.js)
+    const tenSet = items.find(b => b.name === SOCKET_SET) || items.find(b => b.name === SPANNER_SET);   // a set with a 10 in it (the sockets, if both)
+    const sockets = tenSet ? boughtTen(tenSet.name) : '';            // the 10 mm, at last (story.js)
     if (items.some(b => b.name === UNIVERSAL)) boughtUniversal();     // the universal sensor: a lead to try it (sensors.js)
     say('The till', `"That's £${total.toFixed(2)}." Beep.\n\nYou bought: ${names}. It'll be on the shelves in your garage.${hammer}${sockets}`);
   },
@@ -1254,9 +1263,9 @@ Object.assign(ACTIONS, {
     if (name === UNIVERSAL) return shelfUniversal();                 // the universal sensor: try it on the bench (sensors.js)
     if (name === DICE) return shelfDice();                          // fluffy dice: hang them in the car
     if (name === SCREW_JAR) return shelfJar();                      // the screw jar (screws.js)
-    if (name === GLOVE_TORCH) return say(name, 'Click. Nothing. The batteries inside have gone furry.');   // the glove box torch
+    if (name === GLOVE_TORCH) return say(name, 'Click. Nothing. It\'s broken.', [{ label: 'Chuck it in the parts box', run: binGloveTorch }, { label: 'Leave it', run() {} }]);   // the glove box torch (an older game put it here)
     if (name === ZAM_SOCKETS) return say(name, '108 pieces*. Still in its case. Shiny. Try it on the bolts under the car.');   // off Zamanon: you find out what it is under the car (Steve)
-    if (name === SOCKET_SET) return say(name, 'Every size, even the 10. For now.');   // for the bolts under the car
+    if (name === SOCKET_SET || name === SPANNER_SET) return say(name, 'Every size, even the 10. For now.');   // for the bolts under the car
     if (name === METER_NAME) return testMeter();                     // the multimeter: it works now
     if (name === GAUGE_NAME) return say(name, 'A dial on a stick. It lives on the shelf now.');   // the tyre pressure gauge
     if (name === SHED_SAW) return say(name, SHED_SAW_WORDS);       // the rusty saw from the shed: no use for anything

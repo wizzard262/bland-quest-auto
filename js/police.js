@@ -253,6 +253,7 @@ function busIntoTown() {
   const where = S.flags.carAt;
   S.place = where;                                                     // in town, where the car is
   delete S.flags.carAt;
+  delete S.flags.herCarStays;                                          // (hers was only kept home while yours was in town)
   finishJob('fetch-car', 'Fetched the car');
   show('city');
   say('The bus', `The bus into town: £${BUS_FARE.toFixed(2)}, forty minutes, and a man eating an egg sandwich next to you.\n\nYour car's where you left it, outside ${where}.`);
