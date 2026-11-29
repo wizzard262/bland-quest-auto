@@ -478,25 +478,27 @@ Object.assign(ACTIONS, {
     if (S.inv.wheel) return ACTIONS.fitwheel();
     say('The flat tyre', 'Front left. Flat as a pancake, with a screw in it. Of course there\'s a screw in it.');
   },
-  // the one big button on the phone: ring the recovery company; half way through, the phone dies
+  // the one big button on the phone: ring the recovery company; the battery runs down from 50% as you talk, and the phone dies mid-sentence
   recovery() {
     if (!brokenDown() || ON_RECOVERY) return;
     ON_RECOVERY = true;                                                // on the line
+    RECOVERY_BARS = RECOVERY_START_BARS;                               // 50% when you ring
     sfx('buzz');
     pass(5);
     const them = (line, then) => {                                     // her voice, and her bubble from the phone (Steve)
       SPEAKER = PHONE_VOICE;
       say(RECOVERY, line, [{ label: 'OK', run: then }]);
     };
-    them('"Thank you for calling Fleengrag Car Recovery. You are number one in the queue. What\'s the problem?"', () => {   // (she never asks where you are: Steve)
-      sayMe('"I\'ve got a puncture."', () => {
-        them('"A puncture. Have you tried the spare?"', () => {
-          sayMe(S.road && S.road.spare ? '"The spare\'s flat too."' : '"Not yet."', () => {
-            them('"Not to worry. I\'ve got a truck free right now. I only need your policy num—"', phoneDies);
-          });
-        });
-      });
-    });
+    const drained = next => () => { recoveryDrain(); next(); };        // each time the talk moves on, a bar's gone
+    them('"Thank you for calling Fleengrag Car Recovery. You are number one in the queue. What\'s the problem?"', drained(() => {   // (she never asks where you are: Steve)
+      sayMe('"I\'ve got a puncture."', drained(() => {
+        them('"A puncture. Have you tried the spare?"', drained(() => {
+          sayMe(S.road && S.road.spare ? '"The spare\'s flat too."' : '"Not yet."', drained(() => {
+            them('"Not to worry. I\'ve got a truck free right now. I only need your policy num—"', drained(phoneDiesSoon));
+          }));
+        }));
+      }));
+    }));
   },
   // walk home: the rain, the puddle; then home, soaked
   walkhome() {
@@ -667,6 +669,19 @@ function spareMended(how) {
 const RECOVERY = 'Fleengrag Car Recovery';
 let ON_RECOVERY = false;                                             // talking to them now (not saved: reload, and you can ring again)
 const brokenDown = () => !!S.road && !FLAT_DRIVE && !S.road.walked && !S.flags.phoneDead;
+const RECOVERY_START_BARS = 5;                                       // the battery when you ring: 50% (5 bars of 10) (Steve)
+const RECOVERY_DEAD_MS = 900;                                        // how long 0% shows before the screen goes black
+let RECOVERY_BARS = RECOVERY_START_BARS;                             // the battery now, on the call
+// One bar gone on the call: its tone falls, the breathalyser's beeps going down (sound.js)
+function recoveryDrain() {
+  RECOVERY_BARS = Math.max(0, RECOVERY_BARS - 1);                    // a bar less
+  breathBeep(RECOVERY_BARS);                                         // the tone for the bar that's gone: lower each time
+}
+// 0%: it shows for a moment, red, then the phone dies
+function phoneDiesSoon() {
+  render();                                                          // the empty battery, in red
+  setTimeout(phoneDies, RECOVERY_DEAD_MS);                           // then black
+}
 // Mid-sentence, the screen goes black
 function phoneDies() {
   S.flags.phoneDead = true;

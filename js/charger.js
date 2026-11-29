@@ -87,9 +87,14 @@ function chargerPhone() {
   rbox(CHARGE_MIDDLE - 9, y + h - 6, 18, 8, 3, hex('#5a5e68'));      // the socket: narrow and rounded, like the USB plug
   rbox(CHARGE_MIDDLE - 7, y + h - 5, 14, 5, 2, hex('#000004'));
 }
-// The battery on its screen, so many bars full
+// The battery on the charging phone's screen, so many bars full
 function chargerBattery(bars) {
-  const [x, y, w] = CHARGE_PHONE, bx = x + 20, by = y + 40, bw = w - 40, bh = 66;
+  const [x, y, w] = CHARGE_PHONE;                                    // the phone on the desk
+  phoneBattery(x, y, w, bars);                                       // the one battery picture (also on the recovery call: road.js)
+}
+// The phone's battery picture: its percentage on top, then so many bars of 10 (x, y, w: the phone screen's left, top and width)
+function phoneBattery(x, y, w, bars) {
+  const bx = x + 20, by = y + 40, bw = w - 40, bh = 66;
   const col = bars ? hex('#40d060') : C.red;
   rect(bx + bw / 2 - 8, by - 5, 16, 5, C.ui);                        // its terminal
   rect(bx, by, bw, bh, C.ui); rect(bx + 2, by + 2, bw - 4, bh - 4, hex('#06080c'));   // its outline
@@ -126,7 +131,8 @@ SCREENS.charger = {
   animate() {
     if (!usbIn()) return;
     const bars = chargerBars();
-    if (bars > CHARGE_SHOWN) { CHARGE_SHOWN = bars; sfx('click'); }  // a click for each bar
+    for (let k = CHARGE_SHOWN; k < bars; k++) breathBeep(k);         // each bar that fills beeps a bit higher: the breathalyser's rising tones (sound.js)
+    CHARGE_SHOWN = Math.max(CHARGE_SHOWN, bars);                     // the bars heard so far
     chargerPhone();
     chargerBattery(bars);
     chargerPlug('usb', CHARGE_MIDDLE, CHARGE_IN, 272);

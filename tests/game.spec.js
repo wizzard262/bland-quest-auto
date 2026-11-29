@@ -2567,6 +2567,29 @@ test('ringing the recovery: her words are in a bubble from the phone, in her voi
   expect(errors).toEqual([]);
 });
 
+test('the recovery call: the battery runs down from 50% to 0%, a bar at a time, each with a lower breathalyser beep; charging fills it with rising ones', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.mins = 10 * 60; puncture(); });
+  await ok(page);
+  await page.evaluate(() => { window.BEEPS = []; breathBeep = k => BEEPS.push(k); show('phone'); });   // hear which tones play
+  await expect(page.locator('.ph .recover .batt')).toContainText('50%');   // before you ring
+  await page.click('.ph .recover');
+  expect(await page.evaluate(() => [RECOVERY_BARS, BEEPS.length])).toEqual([5, 0]);   // on the line at 50%
+  await expect(page.locator('.ph.calling')).toContainText('Fleengrag Car Recovery');
+  for (let k = 0; k < 4; k++) await page.locator('.dlg').click();       // four lines on: 40, 30, 20, 10
+  expect(await page.evaluate(() => [RECOVERY_BARS, BEEPS])).toEqual([1, [4, 3, 2, 1]]);   // falling tones
+  await ok(page);                                                        // "policy num—": 0%, red…
+  expect(await page.evaluate(() => [RECOVERY_BARS, BEEPS, !!S.flags.phoneDead])).toEqual([0, [4, 3, 2, 1, 0], false]);
+  await page.waitForFunction(() => S.flags.phoneDead);                   // …then dead
+  // charging at the desk: the same battery, rising tones, one per bar
+  await page.evaluate(() => { BEEPS = []; S.screen = 'charger'; render(); chargeStart(); });
+  await page.waitForFunction(() => !S.flags.phoneDead);
+  await page.waitForFunction(() => BEEPS.length === 10);
+  expect(await page.evaluate(() => BEEPS)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  expect(errors).toEqual([]);
+});
+
 test('a wheel from the Scrap Yard: he hands it over the counter, and you carry it out to her car, like at Worn Out and Tired', async ({ page }) => {
   const errors = [];
   await start(page, errors);
@@ -4257,7 +4280,10 @@ test('at night the moon takes the place of the sun in the garden: small, and qui
   });
   expect(moon.loaded).toBe(328);
   expect(moon.moving).toBe(0);                                            // it doesn't move
-  expect(moon.tall).toBeCloseTo(0.0925, 2);
+  const where = () => page.evaluate(() => { const b = document.getElementById('moon').getBoundingClientRect(); return [b.left, b.top, b.width]; });
+  const before = await where(); await page.waitForTimeout(1500);
+  expect(await where()).toEqual(before);                                  // and stays exactly where it is (Steve)
+  expect(moon.tall).toBeCloseTo(0.04625, 3);                             // half what it was (Steve)
   expect([moon.x, moon.y].map(n => n.toFixed(2))).toEqual(['0.88', '0.27']);   // where the sun was
   expect(moon.onScreen).toBe(true);
   // only at night

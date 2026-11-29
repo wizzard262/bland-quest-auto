@@ -255,8 +255,7 @@ SCREENS.garden = {
     ground(4, 3, 120, 12, hex('#5a3a28'));
     for (let x = 8; x < 118; x += 7) { const f = P(x, 7, 4); disc(f[0], f[1], 1, [C.red, C.warm, C.white, hex('#c060c0')][(x / 7 | 0) % 4]); }
     // the shed in the far corner, and the washing line
-    ibox(132, 6, 172, 34, 0, 34, hex('#7a6a50'), hex('#5a4a38'));
-    onLeft(34, 140, 154, 0, 26, hex('#5a4a38'));                      // its door
+    gardenShed(132, 6, 172, 34, 34);                                  // walls, door, window and its sloped roof
     for (const y of [40, 96]) ibox(150, y, 152, y + 2, 0, 40, C.steel2);   // the washing line's poles…
     line(...P(151, 41, 39), ...P(151, 97, 39), C.white);              // …the line…
     [[48, C.red], [60, C.white], [72, C.car], [84, C.warm]].forEach(([y, c]) => onRight(151, y, y + 8, 28, 38, c));   // …and the washing
@@ -272,7 +271,7 @@ SCREENS.garden = {
     exitDoor(ROOM.d, BACK_DOOR);
     standingMan('garden');
     spot('Back door: go in', isoArea(BACK_DOOR[0], ROOM.d - 4, BACK_DOOR[1], ROOM.d, 0, BACK_DOOR[2]), 'act:backin', [38, 128]);
-    spot(S.inv.shedKey ? 'The shed: unlock it' : 'The shed (locked)', isoArea(132, 6, 172, 34, 0, 34), 'act:shed', [150, 44]);   // locked till you've found its key in the parts box
+    spot(S.inv.shedKey ? 'The shed: unlock it' : 'The shed (locked)', isoArea(132, 6, 172, 34, 0, 46), 'act:shed', [150, 44]);   // locked till you've found its key in the parts box
     if (out) spot('Talk to the wife', isoArea(...LOUNGER, 0, 26), 'act:wife', [80, 104]);
     hud();
   },
@@ -425,6 +424,23 @@ function sunbathingWife() {
   }
 }
 
+// The garden shed: plank walls, a door and a window on its front, and a sloped felt roof (Steve). One shed, drawn in the garden and behind the house
+//   x0, y0, x1, y1: its floor; h: its wall height
+function gardenShed(x0, y0, x1, y1, h) {
+  const wall = hex('#7a6a50');                                        // the planks
+  const dark = hex('#5a4a38');                                        // the door, and the top of the walls under the roof
+  const felt = hex('#3a3a40');                                        // the roof
+  const w = x1 - x0;                                                  // how wide its front is
+  ibox(x0, y0, x1, y1, 0, h, wall, dark);                             // the walls
+  onLeft(y1, x0 + w * 0.2, x0 + w * 0.55, 0, h * 0.76, dark);         // the door, left of the middle
+  const wx0 = x0 + w * 0.65, wx1 = x0 + w * 0.9;                      // the window, right of the door: its left and right
+  const wz0 = h * 0.4, wz1 = h * 0.75;                                // its bottom and top
+  onLeft(y1, wx0 - 1, wx1 + 1, wz0 - 1, wz1 + 1, C.wood);             // its frame
+  onLeft(y1, wx0, wx1, wz0, wz1, hex('#8ab0c8'));                     // the glass
+  const bar = (wx0 + wx1) / 2;                                        // the middle of the glass
+  onLeft(y1, bar - 0.5, bar + 0.5, wz0, wz1, C.wood);                 // its glazing bar
+  gableRoof(x0, y0 - 2, x1, y1 + 2, h, h * 0.35, wall, felt);         // the roof, sloping down to both long sides, overhanging them a little
+}
 // The back garden: a lawn behind the house, fences, a patio, a washing line and a shed
 function backGarden() {
   for (let y = -100; y < 0; y += 10) ground(0, y, 170, y + 10, (y / 10) % 2 ? C.grass : C.grassLine);   // mown stripes
@@ -433,8 +449,7 @@ function backGarden() {
   line(...P(0, -100, 12), ...P(170, -100, 12), C.wood); line(...P(0, -100, 6), ...P(170, -100, 6), C.wood);
   for (let y = -100; y < 0; y += 10) ibox(170, y, 172, y + 2, 0, 14, C.wood);           // the fence to next door, carried on
   line(...P(171, -100, 12), ...P(171, 0, 12), C.wood); line(...P(171, -100, 6), ...P(171, 0, 6), C.wood);
-  ibox(124, -92, 160, -66, 0, 24, hex('#7a6a50'), hex('#5a4a38'));                    // the shed
-  onLeft(-66, 132, 144, 0, 18, hex('#5a4a38'));                                         // its door
+  gardenShed(124, -92, 160, -66, 24);                                                   // the shed: the same one as in the garden
   for (const x of [20, 100]) ibox(x, -70, x + 2, -68, 0, 34, C.steel2);                 // the washing line's poles…
   line(...P(21, -69, 33), ...P(101, -69, 33), C.white);                                 // …the line…
   [[30, C.red], [44, C.white], [58, C.car], [72, C.warm], [86, C.white]].forEach(([x, c]) => onLeft(-69, x, x + 8, 22, 32, c));   // …and the washing
@@ -949,13 +964,14 @@ SCREENS.phone = {
   paint() {
     paintBehind();                                                   // over whatever you were looking at
     rect(168, 9, 144, 255, C.greyDark); rect(171, 12, 138, 249, C.ink); rect(225, 17, 30, 3, C.grey);
+    if (brokenDown() && ON_RECOVERY) phoneBattery(196, 110, 88, RECOVERY_BARS);   // on the recovery call: the battery running down, the same picture as when charging (charger.js, road.js)
   },
   overlay() {
     if (S.flags.phoneDead) return `<div class="ov phoneoff" data-act="phoneaway"></div><div class="ov ph"><div class="msgs"><div class="m"><b>Your phone</b>The screen stays black. The battery is flat.<br><br>You must charge it at your computer desk.</div></div></div>`;   // dead: nothing works
     if (brokenDown()) {                                                // on a flat: one big button, and nothing else (road.js)
-      const words = ON_RECOVERY ? 'Calling…' : 'Tap to call';
-      const off = ON_RECOVERY ? '' : '<div class="ov phoneoff" data-act="phoneaway"></div>';   // mid-call: a tap anywhere just carries on talking
-      return `${off}<div class="ov ph"><div class="recover"${ON_RECOVERY ? '' : ' data-act="recovery"'}><span class="batt">1% 🔋</span><i>${HANDSET}</i><b>${RECOVERY}</b><span>${words}</span></div></div>`;
+      if (ON_RECOVERY) return `<div class="ov ph calling"><b>${RECOVERY}</b><span>On the line…</span></div>`;   // mid-call: who you're talking to; the battery is drawn under it (paint); a tap anywhere just carries on talking
+      const off = '<div class="ov phoneoff" data-act="phoneaway"></div>';                // tap off the phone to put it away
+      return `${off}<div class="ov ph"><div class="recover" data-act="recovery"><span class="batt">${RECOVERY_START_BARS * 10}% 🔋</span><i>${HANDSET}</i><b>${RECOVERY}</b><span>Tap to call</span></div></div>`;
     }
     // each message (and missed call): when, who, what, and a delete button
     const msgs = S.msgs.map((m, i) => `<div class="m"><span class="del" data-act="msgdel:${i}" title="Delete">✕</span><em>${esc(m.when.split('   ')[0])}</em><b>${esc(m.from)}</b>${esc(m.body)}</div>`).join('') || '<div class="m">No messages.</div>';
