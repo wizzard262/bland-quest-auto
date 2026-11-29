@@ -94,6 +94,9 @@ function lastScrew() {
   const out = S.flags.screws || [];
   return out[out.length - 1];
 }
+// Which way tools turn on screen: y runs down the screen, so a growing angle turns clockwise
+//   Screwdrivers, spanners, sockets and extractors all tighten clockwise and loosen anticlockwise (Steve)
+const TIGHTEN = 1, LOOSEN = -1;
 // The ratchet on a bolt, its socket over the head (a 10 mm unless you say: socketR), handle at angle a
 function ratchet(x, y, a, len = 90, socketR = 9) {
   const ex = x + Math.cos(a) * len, ey = y + Math.sin(a) * len;        // the end of the handle
@@ -460,7 +463,7 @@ function solidsFor(key) {
   const out = [];
   if (key === 'garage' && !carAway()) out.push({ box: [40, 46, 70, 104], draw: () => isoCar(40, 46, 1.25, C.car, { off: true }) });   // your car (1.25 size: 30 wide, 57 long)
   if (key === 'home') {
-    if (!carAway()) out.push({ box: [102, 72, 126, 118], draw() { isoCar(102, 72, 1, C.car, { off: true }); drawClamp(); } });         // your car on the drive (and the clamp on it)
+    if (!carAway()) out.push({ box: HOME_CAR_BOX.slice(), draw() { isoCar(...HOME_CAR, 1, C.car, { off: true }); drawClamp(); } });         // your car on the drive (and the clamp on it)
     const [wx, wy] = WIFE_DRIVE;                                      // and hers, on her drive
     if (wifesCarHome()) out.push({ box: [wx, wy, wx + 24, wy + CAR_SHAPES.city.L], draw: () => isoCar(wx, wy, 1, WIFE_CAR, { shape: 'city', off: true }) });
   }
@@ -591,27 +594,29 @@ const MOMENTS = {
   absOn(p, t) {                                                       // the new sensor's in and the engine's running: the orange ABS light, on and staying on
     warnLight(...DASH.abs, 'abs', C.warm, true);
   },
-  bolt1Out(p) {                                                       // the bolt winds out and comes free
-    ratchet(194, 120, -2.4 + p * 4, 80);
-    if (p > 0.6) nutAt(lerp(194, 150, (p - 0.6) / 0.4), lerp(120, 100, (p - 0.6) / 0.4), 8, p * 12);
+  bolt1Out(p) {                                                       // the bolt winds out (anticlockwise) and comes free
+    ratchet(194, 120, -2.4 + LOOSEN * p * 4, 80);                     // the ratchet, undoing it
+    if (p > 0.6) nutAt(lerp(194, 150, (p - 0.6) / 0.4), lerp(120, 100, (p - 0.6) / 0.4), 8, LOOSEN * p * 12);   // the bolt, still unwinding as it comes away
   },
   stubExtract(p) {                                                    // the extractor on the snapped screw's stub: tapered bit, T-handle, a slow turn
     [ISO.ox, ISO.oy] = [240, 64];
     const n = S.flags.sheared || 4, [x, y] = BOX_SCREWS[n], c = P(x, y, 40);
     const snapped = STUB_SNAP && p > 0.6;
     const lift = !STUB_SNAP && p > 0.7 ? (p - 0.7) / 0.3 * 24 : 0;      // the proper one: the stub winds up and out with it
-    const top = c[1] - 34 - lift, turn = Math.cos(p * Math.PI * 3);
+    const top = c[1] - 34 - lift;                                       // the T-handle's height
+    const turn = LOOSEN * p * Math.PI * 3;                              // the T-handle's angle: undoing, so anticlockwise
+    const tx = Math.cos(turn) * 14, ty = Math.sin(turn) * 5;            // its ends, seen from above at a slant
     if (!snapped || p < 0.62) pipe(c[0], c[1] - 2 - lift, c[0], top, 3, C.tool);   // the tapered bit
     else { pipe(c[0], c[1] - 2, c[0], c[1] - 10, 3, C.tool); pipe(c[0] + 10 * (p - 0.6), top + 30 * (p - 0.6), c[0] + 10 * (p - 0.6), top + 30 * (p - 0.6) - 20, 3, C.tool); }   // snapped: half stays in
-    if (!snapped) pipe(c[0] - 14 * turn, top, c[0] + 14 * turn, top, 3, C.steel2);   // the T-handle, turning
+    if (!snapped) pipe(c[0] - tx, top - ty, c[0] + tx, top + ty, 3, C.steel2);   // the T-handle, turning
     if (lift) { disc(c[0], c[1] - lift, 2, C.white); }                   // the stub, coming out on its end
   },
   boltSpin(p) {                                                       // the socket on the rounded bolt: round and round it goes, gripping nothing
-    ratchet(298, 164, -2.6 + p * Math.PI * 4, 90);
+    ratchet(298, 164, -2.6 + LOOSEN * p * Math.PI * 4, 90);           // trying to undo it: anticlockwise
   },
   boltRound(p) {                                                      // the socket slips round the bolt head
     const slip = p > 0.55 ? (p - 0.55) * 6 : 0;
-    ratchet(298, 164, -2.6 + Math.min(p, 0.55) * 1.4 + slip, 90);
+    ratchet(298, 164, -2.6 + LOOSEN * (Math.min(p, 0.55) * 1.4 + slip), 90);   // trying to undo it: anticlockwise, then it slips
     if (p > 0.55 && p < 0.8) sparks(298, 164, 14, (p - 0.55) / 0.25, 3);
   },
   nutDrop(p) {                                                        // the nut drops, then bounces out from under the car
@@ -631,7 +636,7 @@ const MOMENTS = {
   },
   extractSnap(p) {                                                    // the cheap extractor twists… and snaps
     if (p < 0.6) {
-      const turn = p * 3;
+      const turn = LOOSEN * p * 3;                                    // undoing: anticlockwise
       pipe(298, 164, 340, 120, 5, C.tool);
       pipe(340 - Math.cos(turn) * 22, 120 - Math.sin(turn) * 8, 340 + Math.cos(turn) * 22, 120 + Math.sin(turn) * 8, 5, C.steel2);
       return;
@@ -642,26 +647,27 @@ const MOMENTS = {
     sparks(312, 150, 18, q, 9);
   },
   extractOk(p) {                                                      // the proper extractor bites and the bolt comes out
-    const turn = p * 9, out = Math.max(0, (p - 0.5) / 0.5);
+    const turn = LOOSEN * p * 9, out = Math.max(0, (p - 0.5) / 0.5);  // undoing: anticlockwise
     const x = lerp(298, 360, ease(out)), y = lerp(164, 110, ease(out));
     nutAt(x, y, 8, turn, C.steel);
     pipe(x, y, x + 42, y - 44, 5, C.tool);
     pipe(x + 42 - Math.cos(turn) * 22, y - 44 - Math.sin(turn) * 8, x + 42 + Math.cos(turn) * 22, y - 44 + Math.sin(turn) * 8, 5, C.steel2);
   },
-  sensorPull(p) {                                                     // the old sensor twists out of its hole
-    const q = ease(p), x = lerp(246, 520, q), y = lerp(140, 170, q);
-    disc(x, y, 30, BLACKPART); ring(x, y, 30, C.greyDark); ring(x, y, 22, shade(BLACKPART, 1.6));
-    disc(x - 6 + Math.cos(p * 8) * 3, y - 6, 6, shade(BLACKPART, 1.5));
+  sensorPull(p) {                                                     // the whole rounded box twists out of its mount, the old sensor still in it, and off to the right (Steve)
+    const q = ease(p);                                                // how far it's gone
+    const twist = Math.sin(p * 8) * 3 * (1 - q);                      // a wiggle as it comes free, dying away
+    const x = Math.round(lerp(246, 560, q) + twist);                  // across and off the edge
+    const y = Math.round(lerp(140, 170, q));                          // dropping a little
+    gearboxSensorBox(x, y, 'old-sensor');                             // the same box as on the car (screens.js)
   },
   sensorFit(p) {                                                      // the box goes back up into its mount, the new sensor in it
     const q = ease(Math.min(1, p / 0.8)), x = Math.round(lerp(-80, 246, q)), y = Math.round(lerp(180, 140, q));
-    rbox(x - 70, y - 36, 140, 72, 18, shade(ALLOY, 0.8));
-    disc(x, y, 30, sensorColour(S.flags.fittedPart || 'part-p4l')); ring(x, y, 30, C.greyDark);
+    gearboxSensorBox(x, y, S.flags.fittedPart || 'part-p4l');         // the same box as on the car, the new sensor screwed in (screens.js)
   },
   boltBack(p) {                                                       // one of its bolts (or the nut) being done up again: the socket winds it in
     const { at: [x, y], r } = REDO[REDO_NOW];
-    if (p < 0.25) return nutAt(lerp(x - 50, x, ease(p / 0.25)), lerp(y + 60, y, ease(p / 0.25)), r, p * 8);   // up to its hole…
-    ratchet(x, y, -2.4 + (p - 0.25) * 9, 80);                          // …and wound in
+    if (p < 0.25) return nutAt(lerp(x - 50, x, ease(p / 0.25)), lerp(y + 60, y, ease(p / 0.25)), r, TIGHTEN * p * 8);   // up to its hole…
+    ratchet(x, y, -2.4 + TIGHTEN * (p - 0.25) * 9, 80);                // …and wound in: clockwise
   },
   screws(p) {                                                         // a box of hundreds of screws goes everywhere
     ISO.ox = 230; ISO.oy = 106;
@@ -684,7 +690,7 @@ const MOMENTS = {
     const [x, y] = BOX_SCREWS[n], rise = ease(p) * 14;               // how far it's come up
     const c = P(x, y, 40 + rise);
     disc(c[0], c[1], 4, C.steel); ring(c[0], c[1], 4, C.greyDark);
-    const a = p * 12;                                                 // the slot turning
+    const a = LOOSEN * p * 12;                                        // the slot turning: undoing, so anticlockwise
     line(c[0] - Math.cos(a) * 3, c[1] - Math.sin(a) * 1.5, c[0] + Math.cos(a) * 3, c[1] + Math.sin(a) * 1.5, C.greyDark);
     pipe(c[0], c[1] - 2, c[0] + 10, c[1] - 30, 3, C.steel2); pipe(c[0] + 10, c[1] - 30, c[0] + 16, c[1] - 44, 6, C.red);   // the screwdriver
   },

@@ -96,8 +96,8 @@ SCREENS.letters = {
 
 // ---------- the clamp, on the drive ----------
 // The clamp on the car's front wheel, and the note under the wiper (on the home screen, over the car)
-// The car's front wheel on the side we see (the car's on the drive at 102, 72: its side 24 across, the wheel 4/5 along, 4 up)
-const CLAMP_WHEEL = [126, 72 + 0.8 * 46, 4];
+// The car's front wheel on the side we see (the car's on the drive at HOME_CAR: its side 24 across, the wheel 4/5 along, 4 up)
+const CLAMP_WHEEL = [HOME_CAR[0] + 24, HOME_CAR[1] + 0.8 * 46, 4];
 function drawClamp() {
   if (!carClamped()) return;                                           // (while it's coming off, the moment draws it)
   [ISO.ox, ISO.oy] = VIEW.home;
@@ -122,7 +122,7 @@ function clampOn(shake) {
 }
 // The note, tucked under the wiper
 function clampNote() {
-  const n = P(117, 106, 16);
+  const n = P(HOME_CAR[0] + 15, HOME_CAR[1] + 34, 16);                  // on the windscreen
   rect(n[0], n[1], 5, 4, C.white);
   rect(n[0] + 1, n[1] + 1, 3, 1, C.red);
   line(n[0] - 1, n[1] + 3, n[0] + 6, n[1] + 2, C.ink);                    // the wiper across it
@@ -157,7 +157,7 @@ function towTruck(x, y, flash) {
 MOMENTS.unclamp = function (p) {
   [ISO.ox, ISO.oy] = VIEW.home;
   towTruck(TOW_AT[0], TOW_AT[1], Math.floor(p * 26) % 2 === 0);      // his tow truck in the road, its beacon flashing
-  const m = P(132, 118);
+  const m = P(HOME_CAR[0] + 30, HOME_CAR[1] + 46);                      // beside the front wheel
   man(m[0], m[1], p < 0.75 ? 'bend' : 'stand', 2, 0, { shirt: hex('#f8d038'), shirtDark: hex('#d8b028'), jeans: C.ink, jeansDark: C.ink, hair: C.ink });   // in a hi-vis vest
   if (p < 0.7) clampOn(Math.round(Math.sin(p * 40)));                 // the clamp, still on (coming loose)
   clampNote();                                                         // he leaves the note

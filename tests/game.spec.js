@@ -3278,7 +3278,7 @@ test('the clamp sits on the front wheel: a yellow plate, an arm over the tyre an
   const before = await countColour(page, yellow);
   await page.evaluate(() => { S.fine = { day: 1, clamped: true, paid: false }; show('home'); });
   expect(await countColour(page, yellow)).toBeGreaterThan(before + 10);   // the clamp's there
-  expect(await page.evaluate(() => CLAMP_WHEEL)).toEqual([126, 72 + 0.8 * 46, 4]);   // on the car's front wheel
+  expect(await page.evaluate(() => [CLAMP_WHEEL, [HOME_CAR[0] + 24, HOME_CAR[1] + 0.8 * 46, 4]])).toEqual([[126, 126.8, 4], [126, 126.8, 4]].map(w => w.map(v => expect.closeTo(v, 5))));   // on the car's front wheel, where it's parked now
   expect(errors).toEqual([]);
 });
 
@@ -3649,8 +3649,17 @@ test('the screw jar: once the stub is out you need a third screw; the jar on the
   await act(page, 'Leave them for now'); await idle(page);              // leave them: still there
   expect(await page.evaluate(() => [S.screen, screwsOnFloor()])).toEqual(['garage', true]);
   await tap(page, 'act:dustpan'); await idle(page);
-  await page.evaluate(() => { for (let y = 40; y <= 260; y += 10) for (let x = 24; x <= 456; x += 20) sweepMove(x, y); });   // over the whole floor
-  expect(await dialogText(page)).toContain('Swept up');
+  const oneLeft = await page.evaluate(() => {                              // all but one swept: not done yet, none left on the floor (Steve)
+    SWEEP.got = new Set([...Array(SWEEP_N - 1).keys()]);
+    const [x, y] = sweepScrew(SWEEP_N - 1);
+    sweepMove(x > 240 ? 24 : 456, y > 150 ? 40 : 258);                     // the pan in the far corner from it
+    return [S.flags.jarSwept, SWEEP.got.size];
+  });
+  expect(oneLeft).toEqual([undefined, 149]);
+  await page.evaluate(() => { SWEEP.got = new Set(); for (let y = 40; y <= 260; y += 10) for (let x = 24; x <= 456; x += 20) sweepMove(x, y); });   // over the whole floor
+  expect(await dialogText(page)).toContain('Every last one');
+  expect(await dialogText(page)).not.toContain('fridge');                 // there is no fridge
+  expect(await page.evaluate(() => SWEEP.got.size)).toBe(150);
   await ok(page);
   expect(await page.evaluate(() => [S.flags.jarSwept, S.screen, screwsOnFloor(), leadOpen('dustpan')])).toEqual([true, 'screwtray', false, false]);
   // the tray: a wrong one, then the right one
@@ -3707,6 +3716,59 @@ test('the box (the sub-unit) comes off whole: under the car there is an empty mo
   expect(await at()).toBeLessThan(on / 2);                                    // an empty dark mount
   // the bench: fitted, all three screws back in (the third once found)
   await page.evaluate(() => { Object.assign(S.flags, { boxOff: true, sensorOut: true, screws: [1, 2, 3], sheared: 3, stubOut: true, fits: true, screw3: true }); show('bench'); });
+  // coming off and going back up, it's the whole rounded box that moves, sensor and screws in it, not just the round sensor (Steve)
+  const boxes = await page.evaluate(() => {
+    const seen = [];
+    const real = gearboxSensorBox;
+    gearboxSensorBox = (x, y, part) => { seen.push(part); real(x, y, part); };   // note each box drawn
+    MOMENTS.sensorPull(0.5);                                                    // half way off
+    S.flags.fittedPart = 'part-p4l';
+    MOMENTS.sensorFit(0.5);                                                     // half way back up
+    gearboxSensorBox = real;
+    return seen;
+  });
+  expect(boxes).toEqual(['old-sensor', 'part-p4l']);
+  expect(errors).toEqual([]);
+});
+
+test('your car on the drive is parked forward, its front level with the hedge, and the clamp goes on its front wheel there (Steve)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.screen = 'home'; render(); });
+  const at = await page.evaluate(() => ({ front: HOME_CAR_BOX[3], hedge: 136, wheel: CLAMP_WHEEL[1], back: HOME_CAR[1] }));
+  expect(at.front).toBe(at.hedge);                                           // its front level with the front of the hedge
+  expect(at.wheel).toBeGreaterThan(at.back);                                 // the clamp's wheel is on the car where it is now
+  expect(at.wheel).toBeLessThan(at.front);
+  await expect(page.locator('.hs[data-go="city"]')).toHaveCount(1);          // tap it: into town
+  expect(errors).toEqual([]);
+});
+
+test('tools tighten clockwise and loosen anticlockwise: the ratchet, the extractor and the screwdriver (Steve)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  const ways = await page.evaluate(() => {
+    const angles = [];                                                          // each tool's angle, as drawn
+    const realRatchet = ratchet, realNut = nutAt, realLine = line;
+    ratchet = (x, y, a, len, r) => { angles.push(a); realRatchet(x, y, a, len, r); };
+    nutAt = (x, y, r, a, col) => { angles.push(a); realNut(x, y, r, a, col); };
+    // the way the angle goes as p moves on: up is clockwise (y runs down the screen), down is anticlockwise
+    const way = (draw, p0, p1) => { angles.length = 0; draw(p0); const a0 = angles[0]; angles.length = 0; draw(p1); return Math.sign(angles[0] - a0); };
+    S.flags.screws = [1]; REDO_NOW = 'b1';
+    const out = {
+      undoBolt: way(MOMENTS.bolt1Out, 0.1, 0.3),                               // the ratchet undoing bolt 1
+      spinRound: way(MOMENTS.boltSpin, 0.1, 0.2),                              // the socket trying to undo the rounded bolt
+      extractor: way(MOMENTS.extractOk, 0.1, 0.2),                             // the proper extractor bringing it out
+      doUp: way(MOMENTS.boltBack, 0.4, 0.6),                                   // doing a bolt back up
+    };
+    // the screwdriver undoing a screw on the bench: its slot's angle, from the line drawn across the head
+    let slot = [];
+    line = (x0, y0, x1, y1, c) => { slot.push(Math.atan2((y1 - y0) / 0.5, x1 - x0)); realLine(x0, y0, x1, y1, c); };
+    const slotAt = p => { slot = []; MOMENTS.screwOut(p); return slot[0]; };
+    out.screwdriver = Math.sign(slotAt(0.05) - slotAt(0.0));
+    ratchet = realRatchet; nutAt = realNut; line = realLine;
+    return out;
+  });
+  expect(ways).toEqual({ undoBolt: -1, spinRound: -1, extractor: -1, doUp: 1, screwdriver: -1 });
   expect(errors).toEqual([]);
 });
 

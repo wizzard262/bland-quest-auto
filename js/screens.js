@@ -32,6 +32,8 @@ const BOOK_BLANK = `<p class="faint">${'— '.repeat(30)}</p>`;          // a pa
 // =====================================================================
 // HOME: the house, the drive, the garage
 // =====================================================================
+const HOME_CAR = [102, 90];                                           // your car on the drive: its back corner; 46 long, so its front is level with the hedge (Steve)
+const HOME_CAR_BOX = [HOME_CAR[0], HOME_CAR[1], HOME_CAR[0] + 24, HOME_CAR[1] + 46];   // the ground it covers
 const HEDGE_SPOT = [-10, 118];                                        // where you stand at the hedge (clear of the hedge and the bus stop's pole)
 SCREENS.home = {
   size: [480, 270],
@@ -93,15 +95,15 @@ SCREENS.home = {
     if (wifesCarHome()) isoCar(WIFE_DRIVE[0], WIFE_DRIVE[1], 1, WIFE_CAR, { shape: 'city', off: true });                 // her little purple car, on it
     // the lamp post on the pavement, along past her drive so it's clear of it and her car (Steve)
     ibox(-92, 140, -89, 143, 0, 80, C.greyDark); ibox(-96, 136, -82, 147, 80, 84, C.greyDark); onLeft(147, -94, -84, 79, 80, C.warm);
-    if (!carAway()) isoCar(102, 72, 1, C.car, { off: true });                                                      // your car on the drive (not on Mill Lane or outside the pub)
+    if (!carAway()) isoCar(...HOME_CAR, 1, C.car, { off: true });                                                      // your car on the drive (not on Mill Lane or outside the pub)
     drawClamp();                                                                          // clamped, for an unpaid fine (police.js)
     ibox(-18, 66, -8, 76, 0, 14, C.tree2);
     const vanComing = ANIM && ANIM.kind === 'van';                                         // the courier's on his way: the parcel isn't there till he's been
     kerbMailbox(!vanComing && (S.doorstep.length > 0 || unreadLetters() > 0));             // the mailbox at the kerb: a parcel or the post sticks out
     standingMan('home');
     if (soakedAtHome()) nightShade(0, 0, W, H, 0.35);                 // a dark, gloomy sky: it's throwing it down (road.js)
-    if (carClamped()) spot('Car: clamped (read the note)', isoArea(102, 72, 126, 118, 0, 22), 'act:clampnote', [96, 96]);
-    else if (!carAway()) spot('Car: into town', isoArea(102, 72, 126, 118, 0, 22), 'city', [96, 96]);
+    if (carClamped()) spot('Car: clamped (read the note)', isoArea(...HOME_CAR_BOX, 0, 22), 'act:clampnote', [96, 96]);
+    else if (!carAway()) spot('Car: into town', isoArea(...HOME_CAR_BOX, 0, 22), 'city', [96, 96]);
     if (S.flags.carAt) spot('Bus stop: the bus into town', isoArea(18, 138, 30, 146, 0, 50), 'city', [36, 146]);   // your car's left in town: get the bus to it
     const [wx, wy] = WIFE_DRIVE, herL = CAR_SHAPES.city.L;               // her car: yours if yours is stuck; otherwise she needs it
     const [herName, herGo] = inWifesCar() ? ["Wife's car: into town", 'city'] : ["Wife's car", 'act:wifecar'];   // straight into town, just like yours (Steve)
@@ -1197,6 +1199,18 @@ SCREENS.under = {
   actions() { return []; }   // (tap the gearbox to look closer; ◀ Back to get out from under)
 };
 
+// The sensor's box under the gearbox, centred on x, y: the rounded box, its top edge catching the light, the sensor in it,
+//   and the 4 small screws holding it. One box: on the car, and on its way off and back up (life.js)
+function gearboxSensorBox(x, y, part) {
+  rbox(x - 70, y - 36, 140, 72, 18, shade(ALLOY, 0.8));                                    // the box
+  rect(x - 62, y - 34, 124, 1, shade(ALLOY, 1.15));                                        // its top edge catching the light
+  disc(x, y, 30, sensorColour(part));                                                      // the sensor in it, the same colour as on the workbench
+  ring(x, y, 30, C.greyDark);                                                              // its rim
+  for (const [dx, dy] of [[-30, -26], [30, -26], [-30, 26], [30, 26]]) {                   // the 4 small screws
+    disc(x + dx, y + dy, 4, C.steel);                                                      // a screw head
+    line(x + dx - 2, y + dy + 1, x + dx + 2, y + dy - 1, C.greyDark);                      // its slot
+  }
+}
 SCREENS.underZoom = {
   size: [480, 270],
   paint() {
@@ -1216,10 +1230,7 @@ SCREENS.underZoom = {
     const goingUp = ANIM && ANIM.kind === 'sensorFit';                                     // on its way back up: the moment draws it
     const boxOn = !f.boxOff || f.fitted || (f.boxUp && !goingUp);                          // the box the sensor sits in: on the car, or on the workbench
     if (boxOn) {
-      rbox(176, 104, 140, 72, 18, shade(ALLOY, 0.8));                                      // the box
-      rect(184, 106, 124, 1, shade(ALLOY, 1.15));                                          // its top edge catching the light
-      disc(246, 140, 30, sensorColour(f.fitted || f.boxUp ? (f.fittedPart || 'part-p4l') : 'old-sensor')); ring(246, 140, 30, C.greyDark);
-      for (const [dx, dy] of [[-30, -26], [30, -26], [-30, 26], [30, 26]]) { disc(246 + dx, 140 + dy, 4, C.steel); line(246 + dx - 2, 140 + dy + 1, 246 + dx + 2, 140 + dy - 1, C.greyDark); }   // the 4 small screws holding the sensor in the box   // the same colour as on the workbench ring(246, 140, 22, shade(BLACKPART, 1.6)); disc(240, 134, 6, shade(BLACKPART, 1.5));   // the sensor in it
+      gearboxSensorBox(246, 140, f.fitted || f.boxUp ? (f.fittedPart || 'part-p4l') : 'old-sensor');   // the box, the sensor and its screws
     } else {
       rbox(170, 98, 152, 84, 20, shade(ALLOY, 0.55));                                      // a ring of muck where the box sat
       rbox(178, 106, 136, 68, 16, hex('#141416'));                                        // and the empty, dark opening it sat in

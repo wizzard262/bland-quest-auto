@@ -100,7 +100,7 @@ function dustpanAndBrush() {
 // ---------- sweeping up: move the dustpan over the screws ----------
 const SWEEP_N = 150;                                                    // how many screws are on the floor
 const SWEEP_PAN = [44, 24];                                             // the dustpan's mouth: wide, tall
-const SWEEP_DONE = 0.95;                                                // swept up when this much is back
+const SWEEP_DONE = 1;                                                   // swept up only when every last one is back: none left on the floor (Steve)
 const SWEEP = { pos: [240, 150], got: new Set() };
 // Where screw k lies, and which way it points
 const sweepScrew = k => [24 + hash(k, 31) * 432, 40 + hash(31, k) * 214, hash(k, 7) * 3.1];
@@ -141,7 +141,7 @@ function sweepMove(x, y) {
   if (SWEEP.got.size > before) sfx('clink');
   if (SWEEP.got.size >= SWEEP_N * SWEEP_DONE) sweptUp();
 }
-// Most of them back in the jar: now sort through them
+// Every one back in the jar: now sort through them
 function sweptUp() {
   S.flags.jarSwept = true;
   pass(30);
@@ -149,7 +149,7 @@ function sweptUp() {
   closeLead('dustpan', 'ok');
   S.screwPick = null;
   show('screwtray');
-  say('Swept up', 'Half an hour on your knees. Most of them are back in a jar. The rest are under the fridge for ever.\n\nNow: one of these will fit. Tip a handful in the tray and try them.');
+  say('Swept up', 'Half an hour on your knees. Every last one is back in a jar.\n\nNow: one of these will fit. Tip a handful in the tray and try them.');
 }
 
 // ---------- the tray: try screws in the third hole ----------
@@ -263,11 +263,11 @@ MOMENTS.screwTest = function (p) {
   const down = ease(part(0, 0.3)), wound = part(0.34, 0.64), fail = part(0.64, 0.86);
   const away = how === 'fits' ? 0 : ease(part(0.88, 1));                // a wrong one's lifted off again
   let rise = shank + 34 * (1 - down) - shank * goesIn * wound;          // how far its head is above the box
-  let dx = 0, turn = wound * Math.PI * 10;
+  let dx = 0, turn = TIGHTEN * wound * Math.PI * 10;                 // winding in: clockwise (life.js)
   const failing = fail > 0 && fail < 1;
   if (failing && how === 'bind') dx = Math.round(Math.sin(fail * 60) * 1.5);          // jammed: it shakes
   if (failing && how === 'loose') dx = Math.round(Math.sin(fail * 26) * 2.5);         // it rattles from side to side
-  if (how === 'spin') { turn += fail * Math.PI * 16; if (failing) rise += Math.abs(Math.sin(fail * 20)) * 2; }   // round and round, riding up and down
+  if (how === 'spin') { turn += TIGHTEN * fail * Math.PI * 16; if (failing) rise += Math.abs(Math.sin(fail * 20)) * 2; }   // round and round, riding up and down
   if (how === 'big') { turn = 0; if (wound > 0) rise += Math.abs(Math.sin((wound + fail) * 9)) * 6 * (1 - fail); }   // it bounces off the hole
   rise += away * 40;
   const hx = hole[0] + dx, hy = Math.round(hole[1] - rise);
