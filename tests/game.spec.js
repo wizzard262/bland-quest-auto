@@ -2963,7 +2963,8 @@ test('every still on its own: each picture file loads', async ({ page }) => {
   for (const name of ['kick', 'pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'tea', 'snap', 'click', 'abs']) {
     await page.evaluate(n => { flashStill(n); render(); }, name);
     const img = page.locator('.still img');
-    await expect(img).toHaveAttribute('src', `stills/${name}.svg`);
+    const ext = ['splash', 'asleep'].includes(name) ? 'webp' : 'svg';   // Steve's paintings are .webp
+    await expect(img).toHaveAttribute('src', `stills/${name}.${ext}`);
     await expect.poll(() => img.evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
     await idle(page);
   }
@@ -3595,13 +3596,21 @@ test('the splash: as the car hits the puddle he is level with it, and stops dead
   expect(errors).toEqual([]);
 });
 
-test('the car that splashes him is orange, in the walk home and in the splash still', async ({ page }) => {
+test('the car that splashes him is orange on the walk home', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   expect(await page.evaluate(() => SPLASH_CAR)).toBe('#f5a52b');               // the walk home's car
-  const still = require('fs').readFileSync(path.join(__dirname, '..', 'stills', 'splash.svg'), 'utf8');   // the still, read from its file
-  expect(still).toContain('fill="#f5a52b"');                                     // the still's car, the same orange
-  expect(still).not.toContain('#d8d8d0');                                        // the old grey is gone
+  expect(errors).toEqual([]);
+});
+
+test('the splash and passed out at home are painted by Steve; the other stills are drawn', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  expect(await page.evaluate(() => [stillSrc('splash'), stillSrc('asleep'), stillSrc('kick')])).toEqual(['stills/splash.webp', 'stills/asleep.webp', 'stills/kick.svg']);
+  await page.evaluate(() => { flashStill('asleep'); render(); });             // passed out at home
+  const img = page.locator('.still img');
+  await expect(img).toHaveAttribute('src', 'stills/asleep.webp');
+  await expect.poll(() => img.evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);   // it loads
   expect(errors).toEqual([]);
 });
 

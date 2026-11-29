@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v120';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v121';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -531,7 +531,7 @@ function render() {
 // =====================================================================
 let ANIM = null;                        // the moment playing now: { kind, t0, dur }
 // =====================================================================
-// THE STILLS: a big picture (stills/<name>.svg) flashed up after a big moment, like a comic-book cut:
+// THE STILLS: a big picture (stills/<name>.svg, or .webp for Steve's paintings) flashed up after a big moment, like a comic-book cut:
 // a white flash, it punches in small and tilted, then slowly zooms and turns. Dialogs wait for it
 // =====================================================================
 let STILL = null;                                                  // the still showing now: { name, mirror }
@@ -554,10 +554,18 @@ function stillAfter(name, mirror = false) {
     flashStill(name, null, mirror);
   };
 }
+// The stills Steve painted (a .webp each); the rest are drawn (a .svg each)
+const PAINTED_STILLS = ['splash', 'asleep'];
+// A still's picture file
+function stillSrc(name) {
+  const painted = PAINTED_STILLS.includes(name);                    // one of Steve's paintings?
+  const ext = painted ? 'webp' : 'svg';                            // its kind of file
+  return `stills/${name}.${ext}`;
+}
 // The still's HTML (flipped when the scene is mirrored)
 function stillHtml() {
   const flip = STILL.mirror ? ' mirror' : '';
-  return `<div class="ov still${flip}"><img src="stills/${STILL.name}.svg" alt=""></div>`;
+  return `<div class="ov still${flip}"><img src="${stillSrc(STILL.name)}" alt=""></div>`;
 }
 
 // Every animation plays to its end: a tap doesn't skip it (Steve). Only a walk (life.js), and these quick ones you do over and over, can be tapped past
