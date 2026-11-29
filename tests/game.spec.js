@@ -498,8 +498,9 @@ test('branch 1 can be played from the red light to the end', async ({ page }) =>
   await aimTorch(page, ...NUT_SPOT); await ok(page);                                     // the beam finds it
   await goBack(page);
   await page.evaluate(() => { S.screen = 'home'; render(); });
-  await tap(page, 'act:stick'); await ok(page);                            // tap the hedge: a long stick
   await garage(page);
+  await page.evaluate(() => { PILE = null; makePile(); takeGolfClub(PILE.find(j => j.golf)); });   // the golf club out of the parts box: the stick (none off the hedge)
+  await ok(page);
   await garageTap(page, 'Search under the tool chest');
   await aimTorch(page, ...NUT_SPOT); await choose(page, 'Hook it out');
   expect(await page.evaluate(() => S.screen)).toBe('fish');
@@ -1026,7 +1027,7 @@ test('more than three drinks: off your stool, thrown out, sick, the wife fetches
   expect(await dialogText(page)).toContain('car keys');
   expect(await page.evaluate(() => [S.screen, !!S.flags.wifeWalksIn, S.flags.carAt, findJob('fetch-car').status])).toEqual(['home', true, 'The Hesketh Tavern', 'open']);   // yours is left there
   await ok(page);
-  for (const go of ['garage', 'act:wifecar', 'act:stick', 'room']) await expect(page.locator(`.hs[data-go="${go}"]`)).toHaveCount(1);   // everything on the drive can be gone to…
+  for (const go of ['garage', 'act:wifecar', 'act:hedge', 'room']) await expect(page.locator(`.hs[data-go="${go}"]`)).toHaveCount(1);   // everything on the drive can be gone to…
   await page.evaluate(() => goTo('city'));                               // …but not the bus, like that
   expect(await dialogText(page)).toContain('never make it up the step');
   await ok(page);
@@ -3844,12 +3845,12 @@ test('the playtest batch: tap the multimeter; a golf club in the parts box; tap 
   await page.evaluate(() => { S.drawer = 5; show('toolbox'); });
   await expect(page.locator('.hs[data-go="act:meter"]')).toHaveCount(1);
   await expect(page.locator('.acts button', { hasText: 'multimeter' })).toHaveCount(0);
-  // the hedge: tap it for a stick once you need one
+  // the hedge: just to look at, never a stick off it, even when you need one (Steve)
   await page.evaluate(() => { S.flags.nutSeen = true; S.screen = 'home'; render(); });
-  await tap(page, 'act:stick'); await ok(page);
-  expect(await page.evaluate(() => S.inv.stick)).toBe(true);
-  // or the golf club in the parts boxes
-  await page.evaluate(() => { S.inv.stick = false; PILE = null; makePile(); const g = PILE.find(j => j.golf); takeGolfClub(g); });
+  await tap(page, 'act:hedge'); await ok(page);
+  expect(await page.evaluate(() => !!S.inv.stick)).toBe(false);
+  // the golf club in the parts boxes is the stick
+  await page.evaluate(() => { PILE = null; makePile(); const g = PILE.find(j => j.golf); takeGolfClub(g); });
   expect(await dialogText(page)).toContain('golf club');
   await ok(page);
   expect(await page.evaluate(() => [S.inv.stick, JUNK.some(j => /sandwich|receipt/.test(j[0]))])).toEqual([true, false]);
@@ -4126,7 +4127,7 @@ test('at the hedge by day: the paperboy rides past and his paper knocks you flat
   await stand(await page.evaluate(() => HEDGE_SPOT.slice()), 22 * 60);
   expect(await comes()).toBe(false);                                      // not at night
   await stand([46, 84], 13 * 60);
-  await tap(page, 'act:stick');                                           // over to the hedge, by day
+  await tap(page, 'act:hedge');                                           // over to the hedge, by day
   await ok(page);
   await page.waitForFunction(() => ANIM && ANIM.kind === 'paperboy');
   // in the middle of it: you're down, the stars are out, and a tap doesn't skip it

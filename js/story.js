@@ -969,7 +969,7 @@ function wifeTip() {
   if (S.flags.cardBlocked) return '"Go to the bank about your card, Husband. They\'re only open Monday to Wednesday, ten till two."';
   if (S.fine && !S.fine.paid) return '"Pay that fine at the Post Office, Husband. Before they clamp the car."';
   if (needMoney()) return '"Go and see your mum. She\'ll help. She always helps."';
-  if (S.flags.nutSeen && !S.inv.stick) return '"Use a stick, Husband. Snap one off the hedge. Or there\'s that golf club in your boxes."';
+  if (S.flags.nutSeen && !S.inv.stick) return '"Use something long, Husband. There\'s that golf club in your boxes."';
   if (S.flags.n3lost && !S.flags.n3found && !S.flags.torchLit) return '"There\'s a torch in your toolbox, Husband. Your phone\'s one is broken."';
   if (findJob('ten') && findJob('ten').status === 'open') return '"Buy a whole socket set, Husband. The Tool Shop. Then don\'t lose the 10."';
   if (S.flags.b2round && !S.flags.b2 && !S.inv['extractor-cheap'] && !S.inv['extractor-good']) return '"Ken next door says you want a bolt extractor. The Tool Shop."';
@@ -1691,13 +1691,8 @@ const ACTIONS = {
     lead('nut3', 'search', 'Search the garage floor (with the torch)', 'you', 'hopeful', 'garage');
     say('The kitchen drawer', 'Takeaway menus, string, a key to nothing, three dead batteries… and two good ones. The torch works!');
   },
-  stick() {
-    if (S.inv.stick) return say('The hedge', 'A privet hedge. Slightly fewer sticks than it had.');
-    if (!S.flags.nutSeen) return say('The hedge', 'A privet hedge. Full of sticks. You don\'t need a stick. Yet.');
-    pass(5); S.inv.stick = true; sfx('click');
-    closeLead('stick', 'ok', 'A long stick from the hedge');
-    lead('nut3', 'hook', 'Hook the nut out from under the tool chest', 'you', 'hopeful', 'garage');
-    say('A stick', 'You snap a long, thin stick off the hedge. Perfect. Probably.');
+  hedge() {
+    say('The hedge', 'A privet hedge. Neatly trimmed. Nothing on it but leaves.');   // just to look at: no stick off it (Steve); the golf club in the parts box is the stick
   },
   giveup() { anger(10); show('garage'); },
   // ----- the Scrap Yard: out to the cars, and back in to the office -----
@@ -2320,7 +2315,7 @@ function underBeamMoved() {
 function nutSpotted() {
   S.flags.nutSeen = true;
   if (!S.inv.stick) {
-    lead('nut3', 'stick', 'Something long and thin to hook it out: the hedge, or something in the parts boxes', 'you', 'hopeful', 'home');
+    lead('nut3', 'stick', 'Something long and thin to hook it out: something in the parts boxes?', 'you', 'hopeful', 'garage');
     return say('Under the tool chest', 'THERE. A glint, right at the back under the tool chest. Your fingers don\'t reach. Not even close.');
   }
   say('Under the tool chest', 'THERE it is. You lie on the floor with the torch in your teeth and the stick in your hand…', [{ label: 'Hook it out', run() { fishStart(); show('fish'); } }]);

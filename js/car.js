@@ -514,11 +514,16 @@ SCREENS.glovebox = {
     rect(66, 76, 348, 6, hex('#1a1b1e'));                           // its top edge, in shadow
     rbox(50, 214, 380, 40, 6, hex('#24262a'));                      // the lid, dropped open towards you
     rbox(230, 222, 20, 8, 2, hex('#121214'));                       // its catch
-    // the snapped ice scraper: two blue halves
-    poly([[90, 150], [130, 128], [138, 140], [98, 162]], hex('#3070c0'));
-    poly([[140, 146], [170, 120], [176, 130], [148, 158]], hex('#3070c0'));
-    rect(128, 132, 4, 6, hex('#e8e0c0'));                           // the broken edges
-    rect(142, 142, 4, 6, hex('#e8e0c0'));
+    // the snapped ice scraper, lying flat: the blade with a stub of handle, then the rest of the handle, both straight
+    poly([[90, 124], [112, 134], [112, 154], [90, 164]], hex('#3070c0'));   // the blade, its scraping edge on the left
+    rect(90, 124, 3, 40, hex('#a8d0f8'));                           // the clear scraping edge
+    rect(112, 139, 16, 10, hex('#2a5aa0'));                         // the stub of handle left on the blade
+    rbox(140, 139, 36, 10, 3, hex('#2a5aa0'));                      // the rest of the handle
+    for (let k = 0; k < 5; k++) rect(146 + k * 6, 140, 2, 8, hex('#1e4680'));   // grip ridges across it
+    rect(126, 139, 2, 4, hex('#e8e0c0'));                           // the snapped ends: pale, jagged plastic
+    rect(127, 143, 2, 6, hex('#e8e0c0'));
+    rect(140, 139, 2, 6, hex('#e8e0c0'));
+    rect(141, 145, 2, 4, hex('#e8e0c0'));
     // the tyre pressure gauge: a silver stick with a little dial (until it goes on the garage shelf)
     if (!S.flags.gloveGauge) {
       pipe(200, 140, 262, 116, 6, C.steel2);

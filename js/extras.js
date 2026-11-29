@@ -438,6 +438,7 @@ function takeGolfClub(j) {
   S.inv.stick = true;
   sfx('clink');
   closeLead('stick', 'ok', 'A broken golf club from the parts box');
+  if (S.flags.nutSeen) lead('nut3', 'hook', 'Hook the nut out from under the tool chest', 'you', 'hopeful', 'garage');   // the nut's been seen: next, hook it out
   render();
   say('A broken golf club', 'A broken golf club. Long, thin, and bent at the end. Perfect for hooking things out from under the tool chest.\n\n(Nobody in the house has ever played golf.)');
 }
@@ -951,9 +952,11 @@ function drawProduct(name, kind, x, y, s, n = 0) {
     for (let k = 0; k < 9; k++) O(7 + (k * 7) % 20, 12 + (k * 5) % 10, 0.8, hex('#c8a020'));
     return;
   }
-  if (has('ice scraper')) {                                                // an ice scraper: a blue blade and handle
-    poly([[4, 6], [20, 6], [16, 16], [8, 16]].map(([a, b]) => [q(x + a * s), q(y + b * s)]), hex('#3070c0'));
-    L(12, 16, 22, 28, 4, hex('#2a5aa0'));
+  if (has('ice scraper')) {                                                // an ice scraper standing up: a blue blade on top, a straight handle below
+    poly([[4, 4], [24, 4], [19, 14], [9, 14]].map(([a, b]) => [q(x + a * s), q(y + b * s)]), hex('#3070c0'));   // the blade, wide at the scraping edge
+    R(4, 4, 20, 2, hex('#a8d0f8'));                                        // the clear scraping edge along its top
+    B(11, 13, 6, 16, 2, hex('#2a5aa0'));                                   // the handle, straight down from the blade's middle
+    for (let k = 0; k < 4; k++) R(12, 17 + k * 3, 4, 1, hex('#1e4680'));   // grip ridges across the handle
     return;
   }
   if (has('charger')) {                                                    // a phone charger: a white plug, its cable in loops
