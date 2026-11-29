@@ -3594,6 +3594,16 @@ test('the splash: as the car hits the puddle he is level with it, and stops dead
   expect(errors).toEqual([]);
 });
 
+test('the car that splashes him is orange, in the walk home and in the splash still', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  expect(await page.evaluate(() => SPLASH_CAR)).toBe('#f5a52b');               // the walk home's car
+  const still = require('fs').readFileSync(path.join(__dirname, '..', 'stills', 'splash.svg'), 'utf8');   // the still, read from its file
+  expect(still).toContain('fill="#f5a52b"');                                     // the still's car, the same orange
+  expect(still).not.toContain('#d8d8d0');                                        // the old grey is gone
+  expect(errors).toEqual([]);
+});
+
 test('once the new sensor is in and all four screws hold it, no other sensor can be tried in the box', async ({ page }) => {
   const errors = [];
   await start(page, errors);

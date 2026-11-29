@@ -361,6 +361,7 @@ const WALK_AFTER_MS = 8500;                                            // after 
 const WALK_HIT = 0.5;                                                  // how far through the walk the car hits the puddle (he's level with it)
 const WALK_SIGH = 0.12, WALK_SINK = 0.22;                              // how far through the rest of it: the sigh ends; the sinking ends
 let WALK_PART = [0, 1];                                                // the part of the walk this moment plays
+const SPLASH_CAR = '#f5a52b';                                          // the car that soaks him: orange (Steve); the splash still's car matches
 MOMENTS.walkhome = function (part) {
   [ISO.ox, ISO.oy] = ROAD_STREET_VIEW;
   const after = WALK_PART[0] >= WALK_SPLASH;                           // the rest of the walk, after the splash
@@ -381,7 +382,7 @@ MOMENTS.walkhome = function (part) {
   if (wet) soakedDrips(m, p * 400);                                  // dripping
   // the car: along the road from the left, through the puddle, off to the right
   const carX = lerp(-395, 571, (p - 0.35) / 0.3);                    // its front wheel (37 along it) reaches the puddle at 0.5, as the water goes up
-  if (p > 0.35 && p < 0.65) isoCar(carX, 70, 1, hex('#c8c8c0'), { alongX: true, shape: 'saloon' });
+  if (p > 0.35 && p < 0.65) isoCar(carX, 70, 1, hex(SPLASH_CAR), { alongX: true, shape: 'saloon' });
   // the splash: a wall of water, up over the pavement and him
   if (p > hit && p < hit + 0.16) {                                  // a huge wave of it: a sheet of water and a spray of drops, up and over him
     const q = (p - hit) / 0.16;
