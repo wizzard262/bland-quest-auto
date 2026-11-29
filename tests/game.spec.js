@@ -3009,7 +3009,8 @@ test('the title screen: the logo on three lines, our hero with his spanner, pane
   await expect(page.locator('.tlogo')).toContainText('BLAND');
   await expect(page.locator('.tlogo')).toContainText('QUEST');
   await expect(page.locator('.tlogo')).toContainText('AUTO-matic Transmission');
-  await expect(page.locator('.tpanel img')).toHaveCount(7);
+  await expect(page.locator('.tpanel img')).toHaveCount(8);
+  await expect(page.locator('.tpanel img[src="stills/panels/house.png"]')).toHaveCount(1);   // the middle one: outside your house
   for (const img of await page.locator('.tpanel img, .thero').all()) expect(await img.evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);   // every picture loads
   await expect(page.locator('.thero')).toHaveAttribute('src', 'stills/hero.webp');   // him: the painted picture, cut out so the panels show round him
   await expect(page.locator('#help')).not.toHaveClass(/open/);            // How to play waits for the title
