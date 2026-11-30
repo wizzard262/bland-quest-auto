@@ -1235,7 +1235,7 @@ test('the card machine light blinks on the card machine inside a shop, not on th
   expect(errors).toEqual([]);
 });
 
-test('late at night the wife comes into the garage in her nightie: come to bed, Husband', async ({ page }) => {
+test('late at night the wife comes into the garage (crop top, shorts and boots): come to bed, Husband', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 21 * 60; S.screen = 'home'; S.place = null; render(); });
@@ -2963,7 +2963,7 @@ test('big moments flash up their stills: a cup of tea, the screw snapping; then 
   await goRoom(page);
   await tap(page, 'act:tea');
   await page.waitForFunction(() => ANIM && ANIM.kind === 'still');
-  await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/tea.svg');
+  await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/tea.webp');
   expect(await page.locator('.still img').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   expect(await dialogText(page)).toContain('tea');                        // what's said comes after it
   await expect(page.locator('.still')).toHaveCount(0);
@@ -3030,8 +3030,8 @@ test('so many cups of tea and nights, and they stop working: then only the pub w
 test('every still on its own: each picture file loads', async ({ page }) => {
   const errors = [];
   await start(page, errors);
-  const PAINTED = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap'];   // Steve's paintings
-  for (const name of ['kick', 'pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'sunbathe', 'tea', 'snap', 'click', 'victory', 'abs']) {
+  const PAINTED = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'breath', 'breathpass', 'tea', 'click', 'bedtime', 'garagecall'];   // Steve's paintings
+  for (const name of ['kick', 'pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'sunbathe', 'tea', 'snap', 'click', 'bedtime', 'garagecall', 'victory', 'abs']) {
     await page.evaluate(n => { flashStill(n); render(); }, name);
     const img = page.locator('.still img');
     const ext = PAINTED.includes(name) ? 'webp' : 'svg';               // Steve's paintings are .webp
@@ -3039,6 +3039,29 @@ test('every still on its own: each picture file loads', async ({ page }) => {
     await expect.poll(() => img.evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
     await idle(page);
   }
+  expect(errors).toEqual([]);
+});
+
+test('late at night: she comes into the garage (her painting, then "Come to bed"); come in the front door and she says it\'s late (her other painting), once a night', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.mins = 20 * 60; show('garage'); });           // 8 at night, into the garage
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL])).toEqual(['wifein', null]);   // first she walks in…
+  await page.waitForFunction(() => STILL && STILL.name === 'garagecall');     // …then her painting
+  await expect(page.locator('.still.portrait img')).toHaveAttribute('src', 'stills/garagecall.webp');
+  await expect.poll(() => page.locator('.still img').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
+  expect(await dialogText(page)).toContain('Come to bed, Husband');       // what she says comes after it
+  expect(await page.evaluate(() => WIFE_LOOKS[WIFE_GARAGE_LOOK].boots)).toBe(true);   // dressed as in the painting: crop top, shorts, boots
+  await page.evaluate(() => { DIALOG = null; S.flags.wifeWentIn = nightOf(); show("room"); });   // later, in the front door
+  await page.waitForFunction(() => STILL && STILL.name === 'bedtime');
+  await expect(page.locator('.still.portrait img')).toHaveAttribute('src', 'stills/bedtime.webp');
+  expect(await dialogText(page)).toContain("It's late, Husband. Come to bed.");
+  await page.evaluate(() => { DIALOG = null; show("home"); show("room"); });  // out and in again: once a night
+  await idle(page);
+  expect(await page.evaluate(() => [STILL, !!DIALOG])).toEqual([null, false]);
+  await page.evaluate(() => { S.mins = 14 * 60; S.day++; show('home'); show('room'); });   // by day: nothing
+  await idle(page);
+  expect(await page.evaluate(() => STILL)).toBe(null);
   expect(errors).toEqual([]);
 });
 
@@ -3684,8 +3707,8 @@ test('the car that splashes him is orange on the walk home', async ({ page }) =>
 test('Steve\'s paintings: the splash, passed out at home, the kick, the pub floor, sick outside the pub, sunbathing and the screw snapping; the other stills are drawn', async ({ page }) => {
   const errors = [];
   await start(page, errors);
-  expect(await page.evaluate(() => ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'tea'].map(stillSrc))).toEqual(
-    ['stills/splash.webp', 'stills/asleep.webp', 'stills/kick.webp', 'stills/pubfloor.webp', 'stills/sick.webp', 'stills/sunbathe.webp', 'stills/snap.webp', 'stills/tea.svg']);
+  expect(await page.evaluate(() => ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'tea', 'victory'].map(stillSrc))).toEqual(
+    ['stills/splash.webp', 'stills/asleep.webp', 'stills/kick.webp', 'stills/pubfloor.webp', 'stills/sick.webp', 'stills/sunbathe.webp', 'stills/snap.webp', 'stills/tea.webp', 'stills/victory.svg']);
   await page.evaluate(() => { flashStill('asleep'); render(); });             // passed out at home
   const img = page.locator('.still img');
   await expect(img).toHaveAttribute('src', 'stills/asleep.webp');

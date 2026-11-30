@@ -88,6 +88,7 @@
   .still { inset: 0; background: #0c0814; z-index: 4; }
   .still img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border: .5cqw solid #0c0814; --flip: 1; animation: stillcut 1.8s cubic-bezier(.15, .85, .3, 1) both; }
   .still.mirror img { --flip: -1; }
+  .still.portrait img { object-fit: contain; }                        /* a painting that stands up: all of it, dark either side */
   .still::after { content: ''; position: absolute; inset: 0; background: #fff; animation: stillflash .35s ease-out both; pointer-events: none; }
   @keyframes stillcut {
     0% { transform: scaleX(var(--flip)) scale(.72) rotate(-7deg); }

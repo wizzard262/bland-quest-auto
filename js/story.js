@@ -250,13 +250,37 @@ function gotHeadlight() { addLamp(needHeadlight() || 'left'); }
 const nightOf = () => S.mins < 7 * 60 ? S.day - 1 : S.day;
 // Late, and you're in the garage: she comes in, in her nightie, and wants you in bed (once a night)
 const WIFE_IN_GARAGE = [172, 36];                                    // over on the right by the workbench, so her bubble is up in the top right
+const WIFE_GARAGE_DOOR = [152, 134];                                 // where she comes in: the door in the near wall
+const WIFE_WALK_IN_MS = 2600;                                        // her walk from the door to the workbench
+// What she wears to fetch him from the garage (Steve's painting): a short white top, denim shorts, boots
+const WIFE_GARAGE_LOOK = 'garage';
 function wifeComesIn() {
   S.flags.wifeCalled = nightOf();
-  SPEAKER = wifeHead();
-  say('The wife', '"Come to bed, Husband."', [
-    { label: 'Go to bed', run() { show('room'); ACTIONS.bed(); } },
-    { label: 'Five more minutes', run() { SPEAKER = wifeHead(); say('The wife', '"Five minutes, Husband. I\'m counting."', [{ label: 'OK', run() { S.flags.wifeWentIn = nightOf(); sfx('door'); render(); } }]); } }   // and off she goes, back in
-  ]);
+  moment('wifein', WIFE_WALK_IN_MS);                                 // she walks in from the door (Steve)…
+  ANIM.then = () => flashStill('garagecall', () => {                 // …then Steve's painting of her…
+    SPEAKER = wifeHead();                                            // …then what she says
+    say('The wife', '"Come to bed, Husband."', [
+      { label: 'Go to bed', run() { S.flags.wifeBedCall = nightOf(); show('room'); ACTIONS.bed(); } },   // (straight to bed: she doesn't ask again indoors)
+      { label: 'Five more minutes', run() { SPEAKER = wifeHead(); say('The wife', '"Five minutes, Husband. I\'m counting."', [{ label: 'OK', run() { S.flags.wifeWentIn = nightOf(); sfx('door'); render(); } }]); } }   // and off she goes, back in
+    ]);
+  });
+  sfx('door');
+}
+// Late, and you come in the front door: she's up in her nightie and wants you in bed (once a night; Steve's painting)
+function wifeWantsYouUp() {
+  if (!isBedtime() || isAsleep()) return false;                      // 7 till 11 at night: she's up in her nightie
+  if (wifeSunbathing() || S.flags.wifeWatches || S.flags.wifeOffToBed || S.flags.onFloor) return false;   // out the back, or he's come home drunk
+  return S.flags.wifeBedCall !== nightOf();                          // once a night
+}
+function wifeAtTheDoor() {
+  S.flags.wifeBedCall = nightOf();
+  flashStill('bedtime', () => {                                      // the painting first…
+    SPEAKER = wifeHead();                                            // …then what she says
+    say('The wife', '"It\'s late, Husband. Come to bed."', [
+      { label: 'Go to bed', run() { ACTIONS.bed(); } },
+      { label: 'Not yet', run() { SPEAKER = wifeHead(); say('The wife', '"Don\'t be long, Husband."'); } }
+    ]);
+  });
 }
 
 // =====================================================================
@@ -1529,6 +1553,7 @@ const SCREEN_ENTER = {
   room() {
     delete S.flags.wifeWalksIn;                                       // she's in ahead of you
     if (S.flags.drunkHome) return drunkCollapse();                     // home from the pub: he doesn't get far
+    if (wifeWantsYouUp()) return wifeAtTheDoor();                      // late: she's up in her nightie and wants you in bed (Steve's painting)
     shoutFromGarden();                                                // she's out the back: she shouts in to you
   },
   garden() { firstSightInGarden(); },                                 // out there on her lounger: the still, the first time

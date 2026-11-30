@@ -372,7 +372,8 @@ function tillLightAt() {
 SCREENS.garage.animate = function (t) {
   ISO.ox = 230; ISO.oy = 106;
   if (flicker(t)) onLeft(0, 30, 90, 74, 77, C.steel2);                                                                 // the strip light
-  if (wifeInGarage()) wife(WIFE_IN_GARAGE[0], WIFE_IN_GARAGE[1], 'nightie', { hip: true });                                          // late: she's come to fetch you
+  const walkingIn = ANIM && ANIM.kind === 'wifein';                                                                     // (walking in: the moment draws her)
+  if (wifeInGarage() && !walkingIn) wife(WIFE_IN_GARAGE[0], WIFE_IN_GARAGE[1], WIFE_GARAGE_LOOK, { hip: true });     // late: she's come to fetch you
 };
 const wifeInGarage = () => isBedtime() && !isAsleep() && S.flags.wifeCalled === nightOf() && S.flags.wifeWentIn !== nightOf();   // (after she's asked, she goes back in)
 SCREENS.bench.animate = function (t) {
@@ -812,6 +813,12 @@ function garageDoorDraw() {
   standingMan('home');                                                 // he's in front of the door: draw him again over it
 }
 const MOMENTS_MORE = {
+  wifein(p) {                                                         // late: she walks into the garage from the door, over to the workbench
+    ISO.ox = 230; ISO.oy = 106;
+    const at = [lerp(WIFE_GARAGE_DOOR[0], WIFE_IN_GARAGE[0], ease(p)), lerp(WIFE_GARAGE_DOOR[1], WIFE_IN_GARAGE[1], ease(p))];
+    const still = p > 0.94;                                           // there: she stops, a hand on her hip
+    wife(at[0], at[1], WIFE_GARAGE_LOOK, still ? { hip: true } : { walk: p * ANIM.dur / 90, facing: facingFor(WIFE_GARAGE_DOOR, WIFE_IN_GARAGE) });
+  },
   book(p) {                                                           // a book lifted off the shelf (or slid back on)
     if (!BOOK_MOVE) return;
     const e = ease(p);

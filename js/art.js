@@ -660,6 +660,7 @@ const WIFE_LOOKS = {
   pjs: { name: 'Silk pyjamas (night)', cut: 'shorts', dress: hex('#203a7a'), hair: hex('#3a2010'), style: 'long', shoes: hex('#203a7a'), slippers: true },
   tee: { name: 'Big T-shirt (night)', cut: 'short', dress: hex('#8a8a90'), tee: true, hair: hex('#3a2010'), style: 'long', shoes: hex('#e8e0d0'), slippers: true },
   robe: { name: 'Silk dressing gown (night)', cut: 'gown', dress: hex('#b01020'), belt: hex('#f0c040'), hair: hex('#3a2010'), style: 'long', shoes: hex('#b01020'), slippers: true },
+  garage: { name: 'White crop top, denim shorts, boots (fetching him from the garage)', cut: 'shorts', dress: hex('#5a7ab0'), top: hex('#f4f0e8'), crop: true, hair: hex('#3a2010'), style: 'ponytail', scarf: hex('#5a7ad0'), shoes: hex('#6a4020'), boots: true },   // Steve's painting
   velvet: { name: 'Velvet evening gown', cut: 'gown', dress: hex('#5a2070'), hair: hex('#3a2010'), style: 'updo', shoes: C.ink, earrings: C.white }
 };
 // One row of pixels, centred on cx (w wide; an odd width sits one pixel to the right)
@@ -692,6 +693,7 @@ function wife(wx, wy, lookId, motion = {}) {
     pipe(hx + 0.5, y - 18, kx + 0.5, ky, 2, skin);                          // thigh to knee
     pipe(kx + 0.5, ky, fxp + 0.5, footY - 1, 2, skin);                      // knee to ankle
     if (K.barefoot) rect(fxp - (side && dir < 0 ? 1 : 0), footY, 2 + (side ? 1 : 0), 1, skin);
+    else if (K.boots) { rect(fxp - 1, footY - 3, 3, 4, K.shoes); rect(fxp - 1, footY - 4, 3, 1, C.white); }   // ankle boots with a white sock turned over
     else if (K.slippers) rect(fxp - 1, footY - 1, 3, 2, K.shoes);
     else { rect(fxp - 1, footY, 3, 1, K.shoes); rect(fxp + (side ? -dir : 1), footY - 1, 1, 1, K.shoes); }   // a heel
     if (K.cut === 'trousers') { pipe(hx + 0.5, y - 19, kx + 0.5, ky, 2, dress); pipe(kx + 0.5, ky, fxp + 0.5, footY - 2, 2, dress); }
