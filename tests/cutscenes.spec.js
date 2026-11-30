@@ -9,7 +9,7 @@ test('cutscenes: the kick and the wife are drawn, and the Pixel look redraws the
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.goto(PAGE);
-  await expect(page.locator('img#kick')).toBeVisible();                       // both pictures are there (the kick from its file, stills/kick.svg)
+  await expect(page.locator('img#kick')).toBeVisible();                       // both pictures are there (the kick from its file, Steve's painting stills/kick.webp)
   expect(await page.locator('img#kick').evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);
   await expect(page.locator('svg#wife')).toBeVisible();
   for (const name of ['pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'sunbathe', 'tea', 'snap', 'click', 'victory', 'abs']) {   // the other big moments' stills, from their files

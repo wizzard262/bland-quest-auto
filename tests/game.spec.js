@@ -2919,22 +2919,23 @@ test('the soldering iron is at the Tool Shop and the solder at the Hardware Shop
 });
 
 // ---------- the kick: the still flashes up after it, like a comic-book cut ----------
-test('after the kick, the still of it flashes up (zooming and turning), mirrored for the right headlight; then he swears', async ({ page }) => {
+test('after the kick, Steve\'s painting of it flashes up (zooming and turning), never mirrored (its writing would read backwards); then he swears', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { anger(100); render(); });
   await page.waitForFunction(() => ANIM && ANIM.kind === 'still');   // the kick plays, then the still
   const still = page.locator('.still img');
-  await expect(still).toHaveAttribute('src', 'stills/kick.svg');
-  await expect(page.locator('.still.mirror')).toHaveCount(0);             // the left headlight: as drawn
+  await expect(still).toHaveAttribute('src', 'stills/kick.webp');
+  await expect(page.locator('.still.mirror')).toHaveCount(0);             // the left headlight: as painted
   expect(await still.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);   // the picture loaded
   expect(await page.locator('.dlg').count()).toBe(0);                     // he swears after it, not over it
   expect(await dialogText(page)).toContain('$%$£$%^%^');
   await expect(page.locator('.still')).toHaveCount(0);                    // gone by then
   await ok(page);
-  await page.evaluate(() => { anger(100); render(); });                  // the next kick: the right headlight, mirrored
+  await page.evaluate(() => { anger(100); render(); });                  // the next kick: the right headlight, the scene mirrored…
   await page.waitForFunction(() => ANIM && ANIM.kind === 'still');
-  await expect(page.locator('.still.mirror')).toHaveCount(1);
+  expect(await page.evaluate(() => STILL.mirror)).toBe(true);
+  await expect(page.locator('.still.mirror')).toHaveCount(0);             // …but not the painting
   await ok(page);
   expect(errors).toEqual([]);
 });
@@ -2955,7 +2956,7 @@ test('big moments flash up their stills: a cup of tea, the screw snapping; then 
   await page.evaluate(() => { S.flags.boxOff = true; S.flags.screws = [1, 2, 4]; job('sensor-out', 'Get the old sensor off', null); S.screen = 'bench'; render(); });
   await tap(page, 'act:screw:3');
   await page.waitForFunction(() => ANIM && ANIM.kind === 'still');
-  await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/snap.svg');
+  await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/snap.webp');
   expect(await dialogText(page)).toContain('SNAP');
   expect(errors).toEqual([]);
 });
@@ -3012,10 +3013,11 @@ test('so many cups of tea and nights, and they stop working: then only the pub w
 test('every still on its own: each picture file loads', async ({ page }) => {
   const errors = [];
   await start(page, errors);
+  const PAINTED = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap'];   // Steve's paintings
   for (const name of ['kick', 'pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'sunbathe', 'tea', 'snap', 'click', 'victory', 'abs']) {
     await page.evaluate(n => { flashStill(n); render(); }, name);
     const img = page.locator('.still img');
-    const ext = ['splash', 'asleep'].includes(name) ? 'webp' : 'svg';   // Steve's paintings are .webp
+    const ext = PAINTED.includes(name) ? 'webp' : 'svg';               // Steve's paintings are .webp
     await expect(img).toHaveAttribute('src', `stills/${name}.${ext}`);
     await expect.poll(() => img.evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
     await idle(page);
@@ -3662,10 +3664,11 @@ test('the car that splashes him is orange on the walk home', async ({ page }) =>
   expect(errors).toEqual([]);
 });
 
-test('the splash and passed out at home are painted by Steve; the other stills are drawn', async ({ page }) => {
+test('Steve\'s paintings: the splash, passed out at home, the kick, the pub floor, sick outside the pub, sunbathing and the screw snapping; the other stills are drawn', async ({ page }) => {
   const errors = [];
   await start(page, errors);
-  expect(await page.evaluate(() => [stillSrc('splash'), stillSrc('asleep'), stillSrc('kick')])).toEqual(['stills/splash.webp', 'stills/asleep.webp', 'stills/kick.svg']);
+  expect(await page.evaluate(() => ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'tea'].map(stillSrc))).toEqual(
+    ['stills/splash.webp', 'stills/asleep.webp', 'stills/kick.webp', 'stills/pubfloor.webp', 'stills/sick.webp', 'stills/sunbathe.webp', 'stills/snap.webp', 'stills/tea.svg']);
   await page.evaluate(() => { flashStill('asleep'); render(); });             // passed out at home
   const img = page.locator('.still img');
   await expect(img).toHaveAttribute('src', 'stills/asleep.webp');
@@ -4341,7 +4344,7 @@ test('no sunbathing till the flat tyre; then she shouts in from the back door, a
   await ok(page);
   await tap(page, 'act:garden');
   await page.waitForFunction(() => STILL && STILL.name === 'sunbathe');       // there she is: the still
-  await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/sunbathe.svg');
+  await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/sunbathe.webp');
   await idle(page);
   await tap(page, 'act:backin'); await idle(page);
   expect(await page.evaluate(() => [S.screen, !!DIALOG])).toEqual(['room', false]);   // you've been out to her today: no shout

@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v124';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v125';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -564,16 +564,17 @@ function stillAfter(name, mirror = false) {
   };
 }
 // The stills Steve painted (a .webp each); the rest are drawn (a .svg each)
-const PAINTED_STILLS = ['splash', 'asleep'];
+const PAINTED_STILLS = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap'];
 // A still's picture file
 function stillSrc(name) {
   const painted = PAINTED_STILLS.includes(name);                    // one of Steve's paintings?
   const ext = painted ? 'webp' : 'svg';                            // its kind of file
   return `stills/${name}.${ext}`;
 }
-// The still's HTML (flipped when the scene is mirrored)
+// The still's HTML (flipped when the scene is mirrored, but never a painting: its writing would read backwards)
 function stillHtml() {
-  const flip = STILL.mirror ? ' mirror' : '';
+  const painted = PAINTED_STILLS.includes(STILL.name);             // one of Steve's paintings?
+  const flip = STILL.mirror && !painted ? ' mirror' : '';
   return `<div class="ov still${flip}"><img src="${stillSrc(STILL.name)}" alt=""></div>`;
 }
 
