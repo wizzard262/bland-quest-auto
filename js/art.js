@@ -666,7 +666,7 @@ const WIFE_LOOKS = {
 // One row of pixels, centred on cx (w wide; an odd width sits one pixel to the right)
 function rowAt(cx, y, w, col) { rect(Math.round(cx - w / 2), y, w, 1, col); }
 // How she's moving: { walk: the stride's phase (or leave it out to stand), facing: 'front', 'back', 'left' or 'right',
-//   sit: sitting on the sofa (its seat 10 up), hip: a hand on her hip }
+//   sit: sitting on the sofa (its seat 10 up), hip: a hand on her hip, ahead: side-on, her face looks where she's going }
 function wife(wx, wy, lookId, motion = {}) {
   const K = WIFE_LOOKS[lookId] || WIFE_LOOKS.pinup;
   const facing = motion.facing || 'front', side = facing === 'left' || facing === 'right', dir = facing === 'left' ? -1 : 1;
@@ -709,7 +709,8 @@ function wife(wx, wy, lookId, motion = {}) {
   if (K.cut === 'shorts') { rowAt(x, y - 22, 8, dress); rowAt(x, y - 21, 8, dress); rowAt(x, y - 20, 7, dress); }
   if (K.cut === 'trousers') { rowAt(x, y - 22, 8, dress); rowAt(x, y - 21, 8, dress); }
   if (K.cut === 'wiggle') for (let k = 0; k < 11; k++) rowAt(x, y - 22 + k, (side ? 8 : 10) - Math.floor(k / 4), k === 10 ? dressDark : dress);
-  wifeTop(K, x, y, facing, motion.hip, false, ph, side ? 'front' : undefined);   // side-on, she still looks at us
+  const lookAtUs = side && !motion.ahead;                                  // side-on, she still looks at us (unless she's looking ahead)
+  wifeTop(K, x, y, facing, motion.hip, false, ph, lookAtUs ? 'front' : undefined);
 }
 // Her top half, standing at x, y (her waist is 23 up): the bodice, arms, head and hair, turned the way she's facing
 // One leg as she sits: hip, knee and foot (iso points), the thigh in its own colour

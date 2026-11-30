@@ -11,7 +11,7 @@ const GAME = pathToFileURL(path.resolve(__dirname, '..', 'index.html')).href;
 // skipOpening: stay in the MOT Test Centre, where the game starts
 async function start(page, errors, skipOpening) {
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; });   // no random punctures, blocked cards, phone calls, the paperboy or the wife out sunbathing (a test turns them on)
+  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help (a test turns them on)
   await page.goto(GAME);
   await page.evaluate(() => { localStorage.clear(); });
   await page.reload();
@@ -1235,7 +1235,7 @@ test('the card machine light blinks on the card machine inside a shop, not on th
   expect(errors).toEqual([]);
 });
 
-test('late at night the wife comes into the garage (crop top, shorts and boots): come to bed, Husband', async ({ page }) => {
+test('late at night the wife comes into the garage (in her nightie): come to bed, Husband', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 21 * 60; S.screen = 'home'; S.place = null; render(); });
@@ -3042,16 +3042,13 @@ test('every still on its own: each picture file loads', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('late at night: she comes into the garage (her painting, then "Come to bed"); come in the front door and she says it\'s late (her other painting), once a night', async ({ page }) => {
+test('late at night: she comes into the garage in her nightie (no painting), "Come to bed"; come in the front door and she says it is late (her painting), once a night', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 20 * 60; show('garage'); });           // 8 at night, into the garage
-  expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL])).toEqual(['wifein', null]);   // first she walks in…
-  await page.waitForFunction(() => STILL && STILL.name === 'garagecall');     // …then her painting
-  await expect(page.locator('.still.portrait img')).toHaveAttribute('src', 'stills/garagecall.webp');
-  await expect.poll(() => page.locator('.still img').evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
-  expect(await dialogText(page)).toContain('Come to bed, Husband');       // what she says comes after it
-  expect(await page.evaluate(() => WIFE_LOOKS[WIFE_GARAGE_LOOK].boots)).toBe(true);   // dressed as in the painting: crop top, shorts, boots
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL, garageWifeLook()])).toEqual(['wifein', null, 'nightie']);   // she walks in, in her nightie…
+  expect(await dialogText(page)).toContain('Come to bed, Husband');       // …and says it
+  expect(await page.evaluate(() => STILL)).toBe(null);                    // no painting this time (Steve)
   await page.evaluate(() => { DIALOG = null; S.flags.wifeWentIn = nightOf(); show("room"); });   // later, in the front door
   await page.waitForFunction(() => STILL && STILL.name === 'bedtime');
   await expect(page.locator('.still.portrait img')).toHaveAttribute('src', 'stills/bedtime.webp');
@@ -3062,6 +3059,35 @@ test('late at night: she comes into the garage (her painting, then "Come to bed"
   await page.evaluate(() => { S.mins = 14 * 60; S.day++; show('home'); show('room'); });   // by day: nothing
   await idle(page);
   expect(await page.evaluate(() => STILL)).toBe(null);
+  expect(errors).toEqual([]);
+});
+
+test('angry in the garage by day: she walks in in shorts and boots, "Hi Husband! I am here to help", then her painting, a tip, and you calm down (once a day)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { window.NO_WIFE_HELP = false; S.mins = 11 * 60; S.anger = 0; show('garage'); });   // 11 in the morning, calm
+  await idle(page);
+  expect(await page.evaluate(() => wifeHelping())).toBe(false);          // calm: she stays in
+  await page.evaluate(() => { anger(75); render(); });                    // losing it
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, garageWifeLook()])).toEqual(['wifein', 'garage']);   // she walks in, dressed as in the painting
+  expect(await page.evaluate(() => WIFE_LOOKS[WIFE_GARAGE_LOOK].boots)).toBe(true);
+  expect(await dialogText(page)).toContain("Hi Husband! I'm here to help. What do you want me to do?");   // stops, faces us, says it
+  expect(await page.evaluate(() => STILL)).toBe(null);                    // the painting comes after the words
+  await page.locator('.dlg button', { hasText: 'Show her' }).click();
+  await page.waitForFunction(() => STILL && STILL.name === 'garagecall');  // then her painting
+  await expect(page.locator('.still.portrait img')).toHaveAttribute('src', 'stills/garagecall.webp');
+  await page.waitForFunction(() => DIALOG && !STILL);                      // then her tip
+  expect(await dialogText(page)).toContain('You feel a lot calmer');
+  expect(await page.evaluate(() => S.anger)).toBeLessThan(45);            // she's calmed you down
+  await page.locator('.dlg button', { hasText: 'Thanks' }).click();
+  expect(await page.evaluate(() => wifeHelping())).toBe(false);          // back in the house
+  await page.evaluate(() => { anger(60); render(); });                    // angry again the same day: she doesn't come twice
+  await idle(page);
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, !!DIALOG])).toEqual([null, false]);
+  await page.evaluate(() => { S.anger = 0; S.day++; show('home'); show('room'); });   // the next day, angry in the house: she only comes to the garage
+  await page.evaluate(() => { anger(80); render(); });
+  await idle(page);
+  expect(await page.evaluate(() => wifeHelping())).toBe(false);
   expect(errors).toEqual([]);
 });
 

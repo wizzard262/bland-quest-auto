@@ -248,23 +248,76 @@ function needHeadlight() {
 function gotHeadlight() { addLamp(needHeadlight() || 'left'); }
 // Which night it is (after midnight still counts as the evening before)
 const nightOf = () => S.mins < 7 * 60 ? S.day - 1 : S.day;
-// Late, and you're in the garage: she comes in, in her nightie, and wants you in bed (once a night)
+// Late, and you're in the garage: she comes in, in her nightie, and wants you in bed (once a night; no painting: Steve)
 const WIFE_IN_GARAGE = [172, 36];                                    // over on the right by the workbench, so her bubble is up in the top right
 const WIFE_GARAGE_DOOR = [152, 134];                                 // where she comes in: the door in the near wall
 const WIFE_WALK_IN_MS = 2600;                                        // her walk from the door to the workbench
-// What she wears to fetch him from the garage (Steve's painting): a short white top, denim shorts, boots
+// What she wears to come and help (Steve's painting): a short white top, denim shorts, boots
 const WIFE_GARAGE_LOOK = 'garage';
+// What she's wearing as she walks into the garage: dressed to help by day, her nightie at bedtime
+function garageWifeLook() {
+  if (wifeHelping()) return WIFE_GARAGE_LOOK;                        // come to help: shorts and boots
+  return 'nightie';                                                  // come to fetch him to bed
+}
 function wifeComesIn() {
   S.flags.wifeCalled = nightOf();
   moment('wifein', WIFE_WALK_IN_MS);                                 // she walks in from the door (Steve)…
-  ANIM.then = () => flashStill('garagecall', () => {                 // …then Steve's painting of her…
+  ANIM.then = () => {
     SPEAKER = wifeHead();                                            // …then what she says
     say('The wife', '"Come to bed, Husband."', [
       { label: 'Go to bed', run() { S.flags.wifeBedCall = nightOf(); show('room'); ACTIONS.bed(); } },   // (straight to bed: she doesn't ask again indoors)
       { label: 'Five more minutes', run() { SPEAKER = wifeHead(); say('The wife', '"Five minutes, Husband. I\'m counting."', [{ label: 'OK', run() { S.flags.wifeWentIn = nightOf(); sfx('door'); render(); } }]); } }   // and off she goes, back in
     ]);
-  });
+  };
   sfx('door');
+}
+
+// By day, your anger's high and you're in the garage: she's heard you from the kitchen and comes out to help (once a day; Steve)
+const WIFE_HELP_ANGER = 70;                                          // this angry, and she comes out
+const WIFE_HELP_CALM = 40;                                           // how much she calms you down
+// Is she out in the garage helping right now?
+const wifeHelping = () => S.flags.wifeHelping === S.day;
+// Time for her to come and help? Only when nothing else is going on
+function wifeHelpDue() {
+  if (window.NO_WIFE_HELP) return false;                              // (the tests turn her off, so a kick test still gets its kick)
+  if (S.screen !== 'garage' || isBedtime()) return false;             // in the garage, by day
+  if (S.anger < WIFE_HELP_ANGER) return false;                        // not angry enough
+  if (S.flags.wifeHelped === S.day) return false;                     // once a day
+  if (S.flags.drunkHome || S.flags.onFloor) return false;             // home from the pub: not now
+  return !ANIM && !DIALOG && !STILL && !QUEUE.length;                 // never in the middle of something
+}
+// Called at the end of every render (before you'd lose it and kick something)
+function wifeHelpIfDue() {
+  if (!wifeHelpDue()) return;
+  wifeComesToHelp();
+}
+// She walks across from the door, stops, faces us and says it; then her painting; then she sorts you out
+function wifeComesToHelp() {
+  S.flags.wifeHelped = S.day;                                         // (once a day)
+  S.flags.wifeHelping = S.day;                                        // she's in the garage now
+  moment('wifein', WIFE_WALK_IN_MS);                                  // she walks in from the door
+  sfx('door');
+  ANIM.then = () => {
+    SPEAKER = wifeHead();                                             // her speech bubble, by the workbench
+    say('The wife', '"Hi Husband! I\'m here to help. What do you want me to do?"', [
+      { label: 'Show her', run() { flashStill('garagecall', wifeHelpsOut); } }   // then Steve's painting of her
+    ]);
+  };
+}
+// What her help does: calms you right down, and one tip for whatever you're stuck on
+function wifeHelpsOut() {
+  const tip = wifeTip();                                              // something that might actually help
+  anger(-WIFE_HELP_CALM);                                             // she's sorted you out
+  SPEAKER = wifeHead();
+  say('The wife', tip + '\n\nYou feel a lot calmer.', [
+    { label: 'Thanks', run() { wifeGoesBackIn(); } }
+  ]);
+}
+// She's done: back in the house
+function wifeGoesBackIn() {
+  S.flags.wifeHelping = false;
+  sfx('door');
+  render();
 }
 // Late, and you come in the front door: she's up in her nightie and wants you in bed (once a night; Steve's painting)
 function wifeWantsYouUp() {
@@ -1528,6 +1581,7 @@ const SCREEN_ENTER = {
   city() { S.spareOut = false; S.wheelOut = false; },                  // off in the car: whatever tyre you were carrying is in the boot
   boot() { GAUGE_T0 = performance.now(); },                            // the boot opens: the gauge's needle rides up from 0 (car.js)
   garage() {
+    if (wifeHelping() && !DIALOG && !STILL) S.flags.wifeHelping = false;   // she helped earlier and went back in
     if (nutGetsAway()) return;                                          // the nut you just dropped: first, before anything else (Steve)
     if (isBedtime() && !isAsleep() && S.flags.wifeCalled !== nightOf()) return wifeComesIn();
     if (brotherArrives()) return;                                       // your brother, come to help (brother.js)
