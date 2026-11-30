@@ -837,7 +837,7 @@ const MOMENTS_MORE = {
   }        // the light goes out… then comes back
 };
 MOMENTS.rage = function (p) {                                        // he runs at the car, kicks the headlight, glass flies
-  const ground = RAGE_CAR[1], hit = 0.62;
+  const ground = RAGE_CAR[1], hit = RAGE_HIT;
   const { size, kickX, standX } = RAGE_MAN;
   if (p < 0.55) man(lerp(20, kickX, ease(p / 0.55)), ground, 'walk', size, p * 60);      // running at it
   else if (p < 0.78) man(kickX, ground, 'kick', size);                                     // the kick

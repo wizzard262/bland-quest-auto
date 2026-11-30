@@ -427,6 +427,7 @@ function barmanWarning(drinks) {
   return warning + '\n\n' + BARMAN_LAST_TIME[k];
 }
 // Out on the pavement, and sick in the gutter
+const SICK_STILL_AT = 0.5;                                             // the still flashes up halfway through, mid-sick
 function thrownOut() {
   S.flags.pubFloor = false;
   S.inside = false;                                                    // outside the pub
@@ -437,8 +438,7 @@ function thrownOut() {
   S.flags.thrownOutDay = S.day;                                        // the barman won't forget
   anger(10);
   sfx('door');
-  moment('sick', 2600);
-  stillAfter('sick');                                                  // sick in the gutter
+  momentWithStill('sick', 2600, SICK_STILL_AT, 'sick');              // half of it, the still, then the rest (Steve)
   say('Outside the pub', 'The door slams behind you. The pavement comes up to meet you, and you\'re sick in the gutter.\n\nA man walking his dog crosses the road.', [{ label: 'OK', run: wifePicksUp }]);
 }
 // The barman rings her; twenty minutes later she's there, in her car (wifePicksUp: lift.js)
@@ -515,13 +515,16 @@ function shoutFromGarden() {
   SPEAKER = [door[0], door[1] - 4];                                   // the bubble comes from there
   say('The wife', OUT_HERE);
 }
-// Out in the garden: there she is; the first time ever, the still of her flashes up (never again)
+// Out in the garden: there she is; the first time ever, the still of her flashes up (never again),
+// after a second of seeing the garden (Steve)
+const GARDEN_LOOK_MS = 1000;
 function firstSightInGarden() {
   if (!wifeSunbathing()) return;
   S.flags.gardenSeen = S.day;                                         // no more shouting in today
   if (S.flags.sunStill) return;                                       // you've seen the still before
   S.flags.sunStill = true;
-  flashStill('sunbathe');
+  moment('look', GARDEN_LOOK_MS);                                     // a second to take in the garden (and her)…
+  ANIM.then = () => flashStill('sunbathe');                           // …then the still
 }
 
 // ---------- the wife rings you at the pub (once a day) ----------

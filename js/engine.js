@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v125';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v126';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -554,6 +554,19 @@ function flashStill(name, then, mirror = false) {
     if (then) then();
   };
 }
+// Play a moment with its still flashed up partway through (Steve): the animation plays up to `at` (0 to 1) and stops;
+// the still shows (with what happens right then, e.g. the sound of the kick); then the animation plays on to its end
+//   then: what happens after it all; atStill: what happens as the still shows; mirror: flip the still
+function momentWithStill(kind, dur, at, still, { then = null, atStill = null, mirror = false } = {}) {
+  moment(kind, dur * at, [0, at]);                                 // up to the big moment…
+  ANIM.then = () => {
+    if (atStill) atStill();
+    flashStill(still, () => {                                      // …the still…
+      moment(kind, dur * (1 - at), [at, 1]);                       // …then the rest of it
+      ANIM.then = then;
+    }, mirror);
+  };
+}
 // Flash a still up once the moment playing now has finished (or straight away, if nothing is playing)
 function stillAfter(name, mirror = false) {
   if (!ANIM) return flashStill(name, null, mirror);
@@ -581,8 +594,9 @@ function stillHtml() {
 // Every animation plays to its end: a tap doesn't skip it (Steve). Only a walk (life.js), and these quick ones you do over and over, can be tapped past
 const TAP_PAST = ['drawer', 'book', 'pedal', 'horn', 'rev', 'garagedoor'];
 // Play a moment (an animation in MOMENTS, screens.js) for `dur` milliseconds; dialogs wait for it
-function moment(kind, dur) {
-  ANIM = { kind, t0: performance.now(), dur, noSkip: !TAP_PAST.includes(kind) };
+//   part: just this stretch of its animation, [start, end] (0 to 1); the whole of it if not given
+function moment(kind, dur, part = [0, 1]) {
+  ANIM = { kind, t0: performance.now(), dur, part, noSkip: !TAP_PAST.includes(kind) };
   const mine = ANIM;
   setTimeout(() => { if (ANIM === mine) finishMoment(); }, dur + 300);   // ends even if the window is hidden (no animation frames then)
   if (kind === 'kick') { stage.classList.remove('shake'); void stage.offsetWidth; stage.classList.add('shake'); }
@@ -596,7 +610,9 @@ function drawFrame(nowMs) {
   const parkedLamps = OUR_LAMPS.length;                            // the headlights in the still picture; a moving car's are added each frame
   if (scr.animate) scr.animate(t);
   if (ANIM) {
-    const p = Math.min(1, (nowMs - ANIM.t0) / ANIM.dur);
+    const done = Math.min(1, (nowMs - ANIM.t0) / ANIM.dur);       // how far through this play of it
+    const [start, end] = ANIM.part || [0, 1];                       // the stretch of the animation being played
+    const p = lerp(start, end, done);                               // where that is in the whole animation
     if (MOMENTS[ANIM.kind]) MOMENTS[ANIM.kind](p, t);
   }
   const dark = darkness();

@@ -2919,7 +2919,7 @@ test('the soldering iron is at the Tool Shop and the solder at the Hardware Shop
 });
 
 // ---------- the kick: the still flashes up after it, like a comic-book cut ----------
-test('after the kick, Steve\'s painting of it flashes up (zooming and turning), never mirrored (its writing would read backwards); then he swears', async ({ page }) => {
+test('the kick: as the boot hits, Steve\'s painting of it flashes up (never mirrored: its writing would read backwards), then the rest of the kick; then he swears', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { anger(100); render(); });
@@ -2928,6 +2928,8 @@ test('after the kick, Steve\'s painting of it flashes up (zooming and turning), 
   await expect(still).toHaveAttribute('src', 'stills/kick.webp');
   await expect(page.locator('.still.mirror')).toHaveCount(0);             // the left headlight: as painted
   expect(await still.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);   // the picture loaded
+  expect(await page.evaluate(() => RAGE.done)).toBe(false);               // it's up as the boot hits: the kick isn't over
+  await page.waitForFunction(() => ANIM && ANIM.kind === 'rage' && ANIM.part[0] === RAGE_HIT);   // then the rest of the kick plays
   expect(await page.locator('.dlg').count()).toBe(0);                     // he swears after it, not over it
   expect(await dialogText(page)).toContain('$%$£$%^%^');
   await expect(page.locator('.still')).toHaveCount(0);                    // gone by then
@@ -2937,6 +2939,20 @@ test('after the kick, Steve\'s painting of it flashes up (zooming and turning), 
   expect(await page.evaluate(() => STILL.mirror)).toBe(true);
   await expect(page.locator('.still.mirror')).toHaveCount(0);             // …but not the painting
   await ok(page);
+  expect(errors).toEqual([]);
+});
+
+// ---------- sick outside the pub: half the animation, the still, then the rest (Steve) ----------
+test('sick outside the pub: half the animation, then the still, then the rest; then what is said', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.mins = 20 * 60; S.place = 'The Hesketh Tavern'; S.inside = true; S.screen = 'place'; render(); thrownOut(); });
+  expect(await page.evaluate(() => [ANIM.kind, ANIM.part[1] === SICK_STILL_AT, STILL])).toEqual(['sick', true, null]);   // the first half…
+  await page.waitForFunction(() => STILL && STILL.name === 'sick');                                                // …the still…
+  await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/sick.webp');
+  await page.waitForFunction(() => ANIM && ANIM.kind === 'sick' && ANIM.part[0] === SICK_STILL_AT);                 // …the rest
+  expect(await page.evaluate(() => [STILL, !!DIALOG && !ANIM])).toEqual([null, false]);                            // nothing said over it
+  expect(await dialogText(page)).toContain('sick in the gutter');                                                  // then what's said
   expect(errors).toEqual([]);
 });
 
@@ -2955,7 +2971,8 @@ test('big moments flash up their stills: a cup of tea, the screw snapping; then 
   // the last screw on the bench: SNAP
   await page.evaluate(() => { S.flags.boxOff = true; S.flags.screws = [1, 2, 4]; job('sensor-out', 'Get the old sensor off', null); S.screen = 'bench'; render(); });
   await tap(page, 'act:screw:3');
-  await page.waitForFunction(() => ANIM && ANIM.kind === 'still');
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL])).toEqual(['screwShear', null]);   // the screw shearing plays first, all of it…
+  await page.waitForFunction(() => ANIM && ANIM.kind === 'still');                               // …then the still
   await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/snap.webp');
   expect(await dialogText(page)).toContain('SNAP');
   expect(errors).toEqual([]);
@@ -4343,7 +4360,9 @@ test('no sunbathing till the flat tyre; then she shouts in from the back door, a
   expect(await page.evaluate(() => [DIALOG.title, !!DIALOG.at])).toEqual(['The wife', true]);   // a bubble (from the back door)
   await ok(page);
   await tap(page, 'act:garden');
-  await page.waitForFunction(() => STILL && STILL.name === 'sunbathe');       // there she is: the still
+  await page.waitForFunction(() => S.screen === 'garden' && ANIM && ANIM.kind === 'look');   // a second of the garden first…
+  expect(await page.evaluate(() => [STILL, ANIM.dur === GARDEN_LOOK_MS])).toEqual([null, true]);
+  await page.waitForFunction(() => STILL && STILL.name === 'sunbathe');       // …then there she is: the still
   await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/sunbathe.webp');
   await idle(page);
   await tap(page, 'act:backin'); await idle(page);

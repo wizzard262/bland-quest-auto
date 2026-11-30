@@ -22,6 +22,8 @@ const RAGE_ISO = { ox: 344, oy: 115, s: 4 };                  // where the car s
 const RAGE_FLOOR = 110;                                       // where the wall meets the floor
 const RAGE_LAMP = [174, 180];                                 // the headlight nearest him (on screen), the one he kicks
 const RAGE_CAR = [0, 220];                                    // [unused x, the floor line he runs along: his feet]
+const RAGE_MS = 2400;                                             // how long the whole kick plays (not counting the still)
+const RAGE_HIT = 0.62;                                           // how far through it the boot hits the headlight (the still flashes up then)
 const RAGE_MAN = { size: 5, kickX: 144, standX: 132 };        // him: man-sized (19 x 5 = 95 tall); where he kicks from (his foot on the headlight) and stands after
 // The car, its near headlight whole or smashed (that's the side he kicks; mirrored for the right one), the far one as it really is
 function rageCar(smashed) {
@@ -50,17 +52,20 @@ function rageCutscene(side) {
   RAGE.mirror = side === 'right';
   RAGE.already = kickedLamps()[side];                                    // that one's smashed already: it's broken before he gets there
   S.screen = 'rage';
-  sfx('kick', 1.45); sfx('glass', 1.5);
-  moment('rage', 2400);
-  ANIM.then = () => {
-    RAGE.done = true;
-    sfx('thud');
-    flashStill('kick', () => {                                            // the still of the kick flashes up (flipped for the right headlight)… then he swears
+  // He runs at the car; as the boot hits the headlight the still flashes up, with the noise of it (Steve);
+  // then the glass flies, he stands there… and swears
+  momentWithStill('rage', RAGE_MS, RAGE_HIT, 'kick', {
+    atStill() { sfx('kick'); sfx('glass', 0.05); },                       // the noise, as the still shows
+    then() {
+      RAGE.done = true;
+      sfx('thud');
       const head = [RAGE_MAN.standX + 5, RAGE_CAR[1] - 95];               // his head, where he stands after the kick
       const at = RAGE.mirror ? [W - head[0], head[1]] : head;             // his head (on the other side when the scene's mirrored)
       DIALOG = { title: 'You', body: '"$%$£$%^%^!"', at, spoken: true, options: [{ label: 'OK', run() { S.screen = RAGE.from; } }] };
-    }, RAGE.mirror);
-  };
+      render();
+    },
+    mirror: RAGE.mirror,
+  });
   render();
 }
 
