@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v129';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v130';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -579,8 +579,8 @@ function stillAfter(name, mirror = false) {
 }
 // The stills Steve painted (a .webp each); the rest are drawn (a .svg each)
 const PAINTED_STILLS = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'breath', 'breathpass', 'tea', 'click', 'bedtime', 'garagecall'];
-// The paintings that stand up (portrait): shown whole, with dark either side, not cropped to fill the screen
-const PORTRAIT_STILLS = ['bedtime', 'garagecall'];
+// The paintings shown whole, with dark either side, not cropped to fill the screen: the ones that stand up, and the sick one (Steve's crop: 16:9 would cut the pub sign or his boots)
+const WHOLE_STILLS = ['bedtime', 'garagecall', 'sick'];
 // A still's picture file
 function stillSrc(name) {
   const painted = PAINTED_STILLS.includes(name);                    // one of Steve's paintings?
@@ -591,8 +591,8 @@ function stillSrc(name) {
 function stillHtml() {
   const painted = PAINTED_STILLS.includes(STILL.name);             // one of Steve's paintings?
   const flip = STILL.mirror && !painted ? ' mirror' : '';
-  const tall = PORTRAIT_STILLS.includes(STILL.name) ? ' portrait' : '';   // standing up: shown whole
-  return `<div class="ov still${flip}${tall}"><img src="${stillSrc(STILL.name)}" alt=""></div>`;
+  const whole = WHOLE_STILLS.includes(STILL.name) ? ' whole' : '';   // shown whole, not cropped
+  return `<div class="ov still${flip}${whole}"><img src="${stillSrc(STILL.name)}" alt=""></div>`;
 }
 
 // Every animation plays to its end: a tap doesn't skip it (Steve). Only a walk (life.js), and these quick ones you do over and over, can be tapped past

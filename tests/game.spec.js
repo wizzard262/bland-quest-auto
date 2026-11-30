@@ -2949,7 +2949,7 @@ test('sick outside the pub: half the animation, then the still, then the rest; t
   await page.evaluate(() => { S.mins = 20 * 60; S.place = 'The Hesketh Tavern'; S.inside = true; S.screen = 'place'; render(); thrownOut(); });
   expect(await page.evaluate(() => [ANIM.kind, ANIM.part[1] === SICK_STILL_AT, STILL])).toEqual(['sick', true, null]);   // the first half…
   await page.waitForFunction(() => STILL && STILL.name === 'sick');                                                // …the still…
-  await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/sick.webp');
+  await expect(page.locator('.still.whole img')).toHaveAttribute('src', 'stills/sick.webp');   // shown whole: the pub sign and his boots both in
   await page.waitForFunction(() => ANIM && ANIM.kind === 'sick' && ANIM.part[0] === SICK_STILL_AT);                 // …the rest
   expect(await page.evaluate(() => [STILL, !!DIALOG && !ANIM])).toEqual([null, false]);                            // nothing said over it
   expect(await dialogText(page)).toContain('sick in the gutter');                                                  // then what's said
@@ -3051,7 +3051,7 @@ test('late at night: she comes into the garage in her nightie (no painting), "Co
   expect(await page.evaluate(() => STILL)).toBe(null);                    // no painting this time (Steve)
   await page.evaluate(() => { DIALOG = null; S.flags.wifeWentIn = nightOf(); show("room"); });   // later, in the front door
   await page.waitForFunction(() => STILL && STILL.name === 'bedtime');
-  await expect(page.locator('.still.portrait img')).toHaveAttribute('src', 'stills/bedtime.webp');
+  await expect(page.locator('.still.whole img')).toHaveAttribute('src', 'stills/bedtime.webp');
   expect(await dialogText(page)).toContain("It's late, Husband. Come to bed.");
   await page.evaluate(() => { DIALOG = null; show("home"); show("room"); });  // out and in again: once a night
   await idle(page);
@@ -3075,7 +3075,7 @@ test('angry in the garage by day: she walks in in shorts and boots, "Hi Husband!
   expect(await page.evaluate(() => STILL)).toBe(null);                    // the painting comes after the words
   await page.locator('.dlg button', { hasText: 'Show her' }).click();
   await page.waitForFunction(() => STILL && STILL.name === 'garagecall');  // then her painting
-  await expect(page.locator('.still.portrait img')).toHaveAttribute('src', 'stills/garagecall.webp');
+  await expect(page.locator('.still.whole img')).toHaveAttribute('src', 'stills/garagecall.webp');
   await page.waitForFunction(() => DIALOG && !STILL);                      // then her tip
   expect(await dialogText(page)).toContain('You feel a lot calmer');
   expect(await page.evaluate(() => S.anger)).toBeLessThan(45);            // she's calmed you down
