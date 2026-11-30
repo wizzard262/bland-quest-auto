@@ -559,7 +559,7 @@ test('branch 1 can be played from the red light to the end', async ({ page }) =>
   await garage(page, 'Workbench');
   await act(page, 'Try the Parts 4 Less sensor with the old plug'); await ok(page);
   expect(await page.evaluate(() => [S.flags.fits, S.flags.fittedPart])).toEqual([true, 'part-p4l']);
-  await tap(page, 'act:stubmenu'); await choose(page, 'proper extractor'); await ok(page);   // the snapped screw's stub, out with the proper extractor
+  await tap(page, 'act:stubmenu'); await choose(page, 'pliers'); await ok(page);   // the snapped screw's stub, out with the pliers from the drawers
   expect(await flag(page, 'stubOut')).toBe(true);
   await page.evaluate(() => { S.flags.screw3 = true; finishJob('screw3', 'from the jar'); });   // the third screw from the jar (its own test)
 
@@ -3622,7 +3622,7 @@ test('the breath test: a tall police handset, its lights up the front (green at 
   expect(errors).toEqual([]);
 });
 
-test("two snapped fixings need the stud extractor: bolt 2 under the car, and the screw's stub on the bench (the box won't go back on with the stub in)", async ({ page }) => {
+test("the screw's stub on the bench comes out with the pliers from the drawers; the extractors fail on it (the box won't go back on with the stub in)", async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.flags.boxOff = true; S.flags.screws = [1, 2, 3]; job('sensor-out', 'Get the old sensor off', null); S.screen = 'bench'; render(); });
@@ -3637,7 +3637,11 @@ test("two snapped fixings need the stud extractor: bolt 2 under the car, and the
   await ok(page);
   await page.evaluate(() => { S.inv['extractor-good'] = true; render(); });
   await tap(page, 'act:stubmenu'); await page.locator('.dlg button', { hasText: 'proper extractor' }).click();
-  expect(await dialogText(page)).toContain('winds out');
+  expect(await dialogText(page)).toContain('just spins');                  // the proper one's too big for it
+  await ok(page);
+  expect(await flag(page, 'stubOut')).toBeFalsy();
+  await tap(page, 'act:stubmenu'); await page.locator('.dlg button', { hasText: 'pliers' }).click();   // the pliers: always there, from the drawers
+  expect(await dialogText(page)).toContain('winds out, bit of snapped extractor and all');
   await ok(page);
   expect(await page.evaluate(() => [S.flags.stubOut, findJob('stub').status])).toEqual([true, 'done']);
   expect(errors).toEqual([]);

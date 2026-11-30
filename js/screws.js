@@ -1,5 +1,5 @@
 // Bland Quest Auto: the screw jar.
-// Screw 3 on the bench snapped; its stub has to come out with the stud extractor. Then the third hole needs a
+// Screw 3 on the bench snapped; its stub has to come out with the pliers from the drawers (the extractors fail). Then the third hole needs a
 // screw, and somewhere in the screw jar on the garage shelf there's one that matches. Take the jar down and the
 // bottom falls out: hundreds of screws all over the garage floor, till you get the dustpan and brush from the corner
 // and sweep them up (move the

@@ -42,7 +42,7 @@ function sensorPlug(x, y) {
 }
 
 // ---------- helpers ----------
-let STUB_SNAP = false;                                                 // the extractor on the stub is the cheap one (it snaps)
+let STUB_SNAP = false;                                                 // the extractor on the stub is the cheap one (it snaps); otherwise it just spins
 const ease = p => p * p * (3 - 2 * p);                               // smooth start and stop
 const PASSED = [];                                                   // where each passing car was last frame (for its whoosh)
 const lerp = (a, b, p) => a + (b - a) * p;
@@ -604,18 +604,34 @@ const MOMENTS = {
     ratchet(194, 120, -2.4 + LOOSEN * p * 4, 80);                     // the ratchet, undoing it
     if (p > 0.6) nutAt(lerp(194, 150, (p - 0.6) / 0.4), lerp(120, 100, (p - 0.6) / 0.4), 8, LOOSEN * p * 12);   // the bolt, still unwinding as it comes away
   },
-  stubExtract(p) {                                                    // the extractor on the snapped screw's stub: tapered bit, T-handle, a slow turn
+  stubExtract(p) {                                                    // an extractor on the snapped screw's stub: tapered bit, T-handle, a slow turn; the cheap one snaps, the proper one just spins
     [ISO.ox, ISO.oy] = [240, 64];
     const n = S.flags.sheared || 4, [x, y] = BOX_SCREWS[n], c = P(x, y, 40);
     const snapped = STUB_SNAP && p > 0.6;
-    const lift = !STUB_SNAP && p > 0.7 ? (p - 0.7) / 0.3 * 24 : 0;      // the proper one: the stub winds up and out with it
-    const top = c[1] - 34 - lift;                                       // the T-handle's height
+    const top = c[1] - 34;                                              // the T-handle's height
     const turn = LOOSEN * p * Math.PI * 3;                              // the T-handle's angle: undoing, so anticlockwise
     const tx = Math.cos(turn) * 14, ty = Math.sin(turn) * 5;            // its ends, seen from above at a slant
-    if (!snapped || p < 0.62) pipe(c[0], c[1] - 2 - lift, c[0], top, 3, C.tool);   // the tapered bit
+    if (!snapped || p < 0.62) pipe(c[0], c[1] - 2, c[0], top, 3, C.tool);   // the tapered bit
     else { pipe(c[0], c[1] - 2, c[0], c[1] - 10, 3, C.tool); pipe(c[0] + 10 * (p - 0.6), top + 30 * (p - 0.6), c[0] + 10 * (p - 0.6), top + 30 * (p - 0.6) - 20, 3, C.tool); }   // snapped: half stays in
     if (!snapped) pipe(c[0] - tx, top - ty, c[0] + tx, top + ty, 3, C.steel2);   // the T-handle, turning
-    if (lift) { disc(c[0], c[1] - lift, 2, C.white); }                   // the stub, coming out on its end
+  },
+  stubPliers(p) {                                                     // the pliers grip the snapped screw's stub and twist it out (anticlockwise)
+    [ISO.ox, ISO.oy] = [240, 64];
+    const n = S.flags.sheared || 4, [x, y] = BOX_SCREWS[n], c = P(x, y, 40);
+    const lift = p > 0.6 ? (p - 0.6) / 0.4 * 24 : 0;                    // the stub winds up and out in the jaws
+    const turn = LOOSEN * p * Math.PI * 3;                              // undoing: anticlockwise
+    const jaw = c[1] - 2 - lift;                                        // where the jaws grip
+    const pivot = jaw - 10;                                             // the rivet
+    const sway = Math.cos(turn) * 8;                                    // the handles swing round as he twists (seen from a slant)
+    pipe(c[0] - 2, jaw, c[0], pivot, 3, C.steel2);                      // the left jaw, shut on the stub
+    pipe(c[0] + 2, jaw, c[0], pivot, 3, shade(C.steel2, 0.85));         // the right jaw, a touch darker
+    for (const side of [-1, 1]) {
+      const end = [c[0] + sway + side * 7, pivot - 30];                 // the handle's end
+      pipe(c[0], pivot, end[0], end[1], 5, C.red);                      // the handle, in its red grip
+      disc(end[0], end[1], 3, C.red);                                   // its flared end
+    }
+    disc(c[0], pivot, 2, C.steel);                                      // the rivet
+    if (lift) disc(c[0], c[1] - lift, 2, C.white);                      // the stub, coming out in the jaws
   },
   boltSpin(p) {                                                       // the socket on the rounded bolt: round and round it goes, gripping nothing
     ratchet(298, 164, -2.6 + LOOSEN * p * Math.PI * 4, 90);           // trying to undo it: anticlockwise

@@ -1010,7 +1010,7 @@ function wifeTip() {
   if (S.flags.n3lost && !S.flags.n3found && !S.flags.torchLit) return '"There\'s a torch in your toolbox, Husband. Your phone\'s one is broken."';
   if (findJob('ten') && findJob('ten').status === 'open') return '"Buy a whole socket set, Husband. The Tool Shop. Then don\'t lose the 10."';
   if (S.flags.b2round && !S.flags.b2 && !S.inv['extractor-cheap'] && !S.inv['extractor-good']) return '"Ken next door says you want a bolt extractor. The Tool Shop."';
-  if (S.flags.sheared && !S.flags.stubOut) return '"That snapped screw: same as the bolt. The extractor."';
+  if (S.flags.sheared && !S.flags.stubOut) return '"That snapped screw: grab it with the pliers, Husband. They\'re in your drawers."';
   if (S.flags.stubOut && !S.flags.screw3) return '"There\'s a whole jar of screws on your shelf, Husband."';
   if (S.flags.codes && !leadExists('sensor')) return '"Old Ron at the pub knows about cars. So he says."';
   if (!S.inv.handbook && !S.flags.handbookTip) { handbookTip(); return '"Have you looked in the car handbook, Husband? It\'ll all be in the handbook."'; }
@@ -2001,7 +2001,7 @@ const ACTIONS = {
   fit() {
     if (!S.flags.fits) return say('Fit it', S.flags.boxOff ? 'The box is on the workbench, and there\'s no sensor in it that fits yet.' : 'You haven\'t got one that fits yet.');
     if (!S.flags.n3found) return say('Fit it', 'Two bolts… and nut 3 is still lost.');
-    if (S.flags.sheared && !S.flags.stubOut) return say('Fit it', 'Not with the snapped screw\'s stub still in the box: the sensor\'s only held by three. Get the stub out with the extractor first.');
+    if (S.flags.sheared && !S.flags.stubOut) return say('Fit it', 'Not with the snapped screw\'s stub still in the box: the sensor\'s only held by three. Get the stub out first: pliers, from the drawers.');
     if (S.flags.sheared && !S.flags.screw3) return say('Fit it', 'The sensor\'s only held by three screws. Find a fourth that matches: the screw jar on the garage shelf.');
     if (S.flags.boxUp) return;                                         // it's up there already
     pass(10);
@@ -2069,13 +2069,15 @@ const ACTIONS = {
     stillAfter('snap');                                                // the screw head flying off
     note('sensor-out', `Screw ${n} sheared off: its stub is stuck in the box`, 'x');
     job('stub', 'Get the snapped screw\'s stub out of the box', null);   // it'll have to come out before the box goes back on
-    lead('stub', 'stub-extractor', 'The stud extractor (like bolt 2)', 'you', 'sure', 'bench');
+    lead('stub', 'stub-pliers', 'Grip the stub with pliers: there are some in the tool chest drawers', 'you', 'sure', 'bench');
     say(`Screw ${n}`, (+n === 4 ? 'The one at the back, behind the sensor. You can\'t see it: you find it by feel. ' : '') + 'It turns… stiffer… stiffer… SNAP. The head shears clean off. The rest of the screw is stuck in the box.');
   },
-  // the snapped screw's stub: the proper extractor gets it out; the cheap one snaps (as on bolt 2)
+  // the snapped screw's stub: the pliers from the drawers get it out (Steve); the extractors don't:
+  // the cheap one snaps (as on bolt 2), the proper one is too big for a screw this small and just spins
   // tap the snapped screw: try what you've got on it
   stubmenu() {
-    const opts = [{ label: 'The screwdriver', run() { anger(3); say('The snapped screw', 'There\'s nothing for a screwdriver to grip: the head\'s gone. It needs an extractor.'); } }];
+    const opts = [{ label: 'The screwdriver', run() { anger(3); say('The snapped screw', 'There\'s nothing for a screwdriver to grip: the head\'s gone. Something that grips, then.'); } }];
+    opts.push({ label: 'The pliers (from the drawers)', run() { ACTIONS.stubout('pliers'); } });   // always there: they're in the tool chest
     if (S.inv['extractor-cheap']) opts.push({ label: 'The cheap extractor', run() { ACTIONS.stubout('cheap'); } });
     if (S.inv['extractor-good']) opts.push({ label: 'The proper extractor', run() { ACTIONS.stubout('good'); } });
     opts.push({ label: 'Leave it', run() {} });
@@ -2083,21 +2085,32 @@ const ACTIONS = {
   },
   stubout(kind) {
     pass(10);
-    const good = kind ? kind === 'good' : !!S.inv['extractor-good'];
-    if (good) {
-      S.flags.stubOut = true;
-      moment('stubExtract', 1400); sfx('creak'); sfx('pop', 1.1);    // the extractor in, a slow turn, and out comes the stub
-      finishJob('stub', 'The proper extractor got the stub out');
+    // The pliers: grip what's left of it and twist it out
+    if (kind === 'pliers') {
+      S.flags.stubOut = true;                                           // the hole's clear
+      moment('stubPliers', 1400); sfx('creak'); sfx('pop', 1.1);       // the jaws on the stub, a slow twist, and out it comes
+      finishJob('stub', 'The pliers got the stub out');
+      closeLead('stub-pliers', 'ok');
       screwJob();                                                       // now the hole needs a screw (screws.js)
-      return say('The stub', 'Tap the extractor in, a slow quarter turn… and the stub winds out. A clean hole.\n\nNow it needs a screw that matches. There\'s a jar of them on the garage shelf.');
+      const andBit = S.flags.stubBit ? ', bit of snapped extractor and all' : '';   // (the cheap extractor's broken end comes out with it)
+      return say('The stub', `Grip what's left of it in the pliers, a slow twist anticlockwise… and the stub winds out${andBit}. A clean hole.\n\nNow it needs a screw that matches. There's a jar of them on the garage shelf.`);
     }
+    // The proper extractor: too big for a screw this small, so it just spins
+    if (kind === 'good') {
+      anger(5);
+      STUB_SNAP = false;                                                // (the bit turns, and the stub stays put)
+      moment('stubExtract', 1300); sfx('creak');
+      note('stub', 'The proper extractor\'s too big for the stub: it just spins', 'x');
+      return say('The stub', 'The proper extractor\'s made for bolts. On a screw this small it just spins, polishing the stub nicely. It doesn\'t budge.');
+    }
+    // The cheap extractor: it snaps, as on bolt 2
     delete S.inv['extractor-cheap']; junkIt('extractor-cheap');   // what's left of it goes in the parts box
     anger(15);
+    S.flags.stubBit = true;                                            // a bit of it's stuck in the stub now
     STUB_SNAP = true;
     moment('stubExtract', 1300); sfx('creak'); sfx('snap', 0.8);      // it twists… and snaps
     ANIM.then = () => { STUB_SNAP = false; };
     note('stub', 'The cheap extractor snapped off in the stub', 'x');
-    lead('stub', 'stub-extractor2', 'A proper extractor from the Hardware Shop', 'you', 'very sure', 'place:Hardware Shop');
     say('The stub', 'The cheap extractor twists… and snaps. Now there\'s a bit of extractor in the stub as well.');
   },
   // lift the old sensor out of the box (once all three screws are out, or snapped)
@@ -2151,7 +2164,7 @@ const ACTIONS = {
     finishJob('new-sensor', `The ${sensorName(b.part)} fits!`);
     closeLead('try-p4l', 'ok'); closeLead('try-soldered', 'ok');
     lead('light', 'fit', 'Fit the box (new sensor and all) back on the car', 'you', 'sure', 'underZoom');
-    const stub = S.flags.sheared && !S.flags.stubOut ? '\n\nThree screws hold it in. The fourth hole still has the stub of the snapped screw in it: get that out with the extractor, then find a screw for it.'
+    const stub = S.flags.sheared && !S.flags.stubOut ? '\n\nThree screws hold it in. The fourth hole still has the stub of the snapped screw in it: get that out with the pliers, then find a screw for it.'
       : S.flags.sheared && !S.flags.screw3 ? '\n\nThree screws hold it in. The fourth hole needs a screw that matches: the jar on the garage shelf.' : '\n\nAll four screws hold it in.';
     say('Push', 'Click. It fits. It actually fits.' + stub + '\n\nThen fit the box back on the car.');
   },
