@@ -36,7 +36,7 @@ const TESTER_QUESTIONS = [
   ['Have you seen one like it before?', '"Every day, mate. No idea what it is, though."'],
   ['Can I rebook for tomorrow?', '"No idea, mate. You\'ll have to ring."']
 ];
-// The questions you haven't asked yet, then back to the car. Each one: you say it, then he answers
+// The questions you haven't asked yet (tap away to stop asking). Each one: you say it, then he answers
 function testerQuestions() {
   S.flags.asked = S.flags.asked || {};
   const left = TESTER_QUESTIONS.filter(([q]) => !S.flags.asked[q]).slice(0, 3);     // three at a time, so the bubble stays small
@@ -48,8 +48,7 @@ function testerQuestions() {
       say('MOT Test Centre', answer, testerQuestions());
     });
   } }));
-  options.push({ label: 'Back to the car', run() { show('city'); } });   // the town map, with the car: never straight home (Steve)
-  return options;
+  return options;                                                     // no "Back to the car": you walk out of the door yourself (Steve)
 }
 
 // =====================================================================
@@ -291,7 +290,8 @@ function wifeHelpIfDue() {
   if (!wifeHelpDue()) return;
   wifeComesToHelp();
 }
-// She walks across from the door, stops, faces us and says it; then her painting; then she sorts you out
+// She walks across from the door, stops, faces us and says it; 4 seconds later her painting (or tap to see it now); then she sorts you out
+const WIFE_HELP_STILL_MS = 4000;
 function wifeComesToHelp() {
   S.flags.wifeHelped = S.day;                                         // (once a day)
   S.flags.wifeHelping = S.day;                                        // she's in the garage now
@@ -300,8 +300,10 @@ function wifeComesToHelp() {
   ANIM.then = () => {
     SPEAKER = wifeHead();                                             // her speech bubble, by the workbench
     say('The wife', '"Hi Husband! I\'m here to help. What do you want me to do?"', [
-      { label: 'Show her', run() { flashStill('garagecall', wifeHelpsOut); } }   // then Steve's painting of her
+      { label: 'OK', run() { flashStill('garagecall', wifeHelpsOut); } }   // (no button: a tap, or the wait) then Steve's painting of her
     ]);
+    const hello = DIALOG;                                             // her hello, up now
+    setTimeout(() => { if (DIALOG === hello) pickOption(0); }, WIFE_HELP_STILL_MS);   // still up after 4 seconds: on to her painting (Steve)
   };
 }
 // What her help does: calms you right down, and one tip for whatever you're stuck on
@@ -325,9 +327,11 @@ function wifeWantsYouUp() {
   if (wifeSunbathing() || S.flags.wifeWatches || S.flags.wifeOffToBed || S.flags.onFloor) return false;   // out the back, or he's come home drunk
   return S.flags.wifeBedCall !== nightOf();                          // once a night
 }
+const NIGHTIE_LOOK_MS = 3000;                                         // how long you see her standing there before her painting
 function wifeAtTheDoor() {
   S.flags.wifeBedCall = nightOf();
-  flashStill('bedtime', () => {                                      // the painting first…
+  moment('look', NIGHTIE_LOOK_MS);                                   // you see her there, in her nightie…
+  ANIM.then = () => flashStill('bedtime', () => {                    // …then the painting…
     SPEAKER = wifeHead();                                            // …then what she says
     say('The wife', '"It\'s late, Husband. Come to bed."', [
       { label: 'Go to bed', run() { ACTIONS.bed(); } },
@@ -576,6 +580,7 @@ function wifeGoesToBed() {
 }
 // The night goes by on the floor; the morning is not kind
 function sleepItOff() {
+  WIFE.pos = BEDSIDE.slice();                                          // she's in bed by now (even if you tapped on before she got there)
   sleepUntilMorning();
   anger(15);                                                           // a hangover
   moment('night', 3200);
@@ -595,7 +600,9 @@ function shoutFromGarden() {
 // Out in the garden: there she is; the first time ever, the still of her flashes up (never again),
 // after a second of seeing the garden (Steve)
 const GARDEN_LOOK_MS = 1000;
-// The first time you walk into the house and she's in there in her blue dress (by day): Steve's painting of her in it (stills/dress.webp)
+// The first time you walk into the house and she's in there in her blue dress (by day): you see her for 3 seconds,
+//   then Steve's painting of her in it (stills/dress.webp)
+const HOUSE_LOOK_MS = 3000;
 function firstSightInHouse() {
   if (window.NO_DRESS_STILL) return;                                  // (the tests turn it off, so they aren't held up by it)
   if (S.flags.dressStill) return;                                     // you've seen it before
@@ -603,7 +610,17 @@ function firstSightInHouse() {
   if (look !== 'navy') return;                                        // not the blue dress
   if (isBedtime() || wifeSunbathing()) return;                        // in her nightie, or out the back on her lounger
   S.flags.dressStill = true;
-  stillAfter('dress');                                                // flashed up (after whatever's playing, if anything)
+  if (!ANIM) return lookThenDress();                                  // nothing playing: straight in
+  const before = ANIM.then;                                           // something playing: after it
+  ANIM.then = () => {
+    if (before) before();
+    lookThenDress();
+  };
+}
+// Three seconds of seeing her in the room, then the painting
+function lookThenDress() {
+  moment('look', HOUSE_LOOK_MS);                                      // you take her in…
+  ANIM.then = () => flashStill('dress');                              // …then the still
 }
 function firstSightInGarden() {
   if (!wifeSunbathing()) return;
@@ -1615,11 +1632,12 @@ const SCREEN_ENTER = {
     note('sensor-off', 'It\'s fixed into a box. 2 bolts and a nut hold the box on.', 'info');
   },
   room() {
+    S.flags.beenIn = true;                                            // you've been in the house: the flat tyre can happen now (road.js)
     delete S.flags.wifeWalksIn;                                       // she's in ahead of you
     if (S.flags.drunkHome) return drunkCollapse();                     // home from the pub: he doesn't get far
     if (wifeWantsYouUp()) return wifeAtTheDoor();                      // late: she's up in her nightie and wants you in bed (Steve's painting)
-    shoutFromGarden();                                                // she's out the back: she shouts in to you
     firstSightInHouse();                                              // she's in, in her blue dress: Steve's painting, the first time
+    shoutFromGarden();                                                // she's out the back: she shouts in to you (after the check above: mid-shout she counts as in the room)
   },
   garden() { firstSightInGarden(); },                                 // out there on her lounger: the still, the first time
   shelf() { handbookNotOnShelf(); },                                // looking for the handbook: not here

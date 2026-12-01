@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v132';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v133';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -610,8 +610,9 @@ function stillHtml() {
   return `<div class="ov still${flip}${whole}"><img src="${stillSrc(STILL.name)}" alt=""></div>`;
 }
 
-// Every animation plays to its end: a tap doesn't skip it (Steve). Only a walk (life.js), and these quick ones you do over and over, can be tapped past
-const TAP_PAST = ['drawer', 'book', 'pedal', 'horn', 'rev', 'garagedoor'];
+// Every animation plays to its end: a tap doesn't skip it (Steve). Only a walk (life.js), these quick ones you do over and over,
+//   a still (and the look before one), the pub's way out (off the stool, sick) and the night on the floor can be tapped past (Steve, 2026-12-01)
+const TAP_PAST = ['drawer', 'book', 'pedal', 'horn', 'rev', 'garagedoor', 'still', 'look', 'sick', 'stoolFall', 'collapse', 'night'];
 // Play a moment (an animation in MOMENTS, screens.js) for `dur` milliseconds; dialogs wait for it
 //   part: just this stretch of its animation, [start, end] (0 to 1); the whole of it if not given
 function moment(kind, dur, part = [0, 1]) {

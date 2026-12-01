@@ -21,8 +21,18 @@ async function start(page, errors, skipOpening) {
   if (skipOpening) return;
   await talk(page);
   await page.locator('.dlg').click();                    // his verdict: tap to carry on
-  await choose(page, 'Back to the car');
+  await walkOutOfMot(page);
   await page.evaluate(() => { if (S.screen !== 'city') throw new Error('not on the town map'); show('home'); });   // the town map; then home
+}
+// After the MOT tester's questions: tap away from them, step back from the counter, out of the door, into the car (no "Back to the car": Steve)
+//   settle: wait for anything that plays as you get in (false: the cog painting test watches it)
+async function walkOutOfMot(page, settle = true) {
+  await idle(page);
+  await page.mouse.click(1100, 850);                       // tap away from his questions
+  await page.locator('.back[data-act="counteroff"]').click();   // ◀ Back from the counter, into the shop
+  await tap(page, 'act:leave'); await idle(page);           // out of the door
+  await page.locator('.hs[data-go="city"]').first().click();   // into the car: the town map
+  if (settle) await idle(page);
 }
 // Wait for any animated moment to finish playing
 const idle = page => page.waitForFunction(() => !ANIM);
@@ -209,7 +219,8 @@ test('the game starts at the MOT Test Centre: lovely car, but the red light is a
     await page.locator('.dlg').click();
     expect(await dialogText(page)).toContain('No idea, mate');
   }
-  await page.locator('.dlg button', { hasText: 'Back to the car' }).click();
+  expect(await page.locator('.dlg button', { hasText: 'Back to the car' }).count()).toBe(0);   // no way out but the door (Steve)
+  await walkOutOfMot(page);
   await page.evaluate(() => show('home'));
   expect(await page.evaluate(() => S.screen)).toBe('home');
   expect(errors).toEqual([]);
@@ -2248,7 +2259,7 @@ test('a puncture on the way home: the spare is flat, the phone dies, the walk ho
   await start(page, errors);
   await page.evaluate(() => { S.mins = 10 * 60; });
   await goPlace(page, 'Worn Out and Tired'); await idle(page);
-  await page.evaluate(() => { PUNCTURE_CHANCE = 1; });                  // this time it happens
+  await page.evaluate(() => { PUNCTURE_CHANCE = 1; S.flags.beenIn = true; });   // this time it happens (you've been in the house)
   await page.locator('.hs[data-go="city"]').first().click(); await idle(page);   // back in the car
   await page.locator('.hs[data-go="home"]').first().click();           // drive home…
   await page.waitForFunction(() => ANIM && ANIM.kind === 'flatdrive');  // you see the car come along, go bang and stop
@@ -2399,7 +2410,11 @@ test('a puncture only happens once, and never with the chance at 0', async ({ pa
   await start(page, errors);
   await page.evaluate(() => { S.mins = 10 * 60; S.screen = 'city'; render(); });
   expect(await page.evaluate(() => punctureOnTheWayHome())).toBe(false);   // the tests turn them off
-  await page.evaluate(() => { PUNCTURE_CHANCE = 1; S.flags.punctured = true; });
+  await page.evaluate(() => { PUNCTURE_CHANCE = 1; });
+  expect(await page.evaluate(() => punctureOnTheWayHome())).toBe(false);   // not before you've been in the house
+  await page.evaluate(() => { show('room'); DIALOG = null; S.screen = 'city'; render(); });
+  expect(await page.evaluate(() => S.flags.beenIn)).toBe(true);          // walking in counts
+  await page.evaluate(() => { S.flags.punctured = true; });
   expect(await page.evaluate(() => punctureOnTheWayHome())).toBe(false);   // had one already
   await page.evaluate(() => { S.flags.punctured = false; S.mins = 20 * 60; });
   expect(await page.evaluate(() => punctureOnTheWayHome())).toBe(false);   // not at night
@@ -2957,6 +2972,26 @@ test('sick outside the pub: half the animation, then the still, then the rest; t
   expect(errors).toEqual([]);
 });
 
+test('the pub way out can be tapped through: off the stool to its still; the sick to its still, the still, the rest', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.mins = 20 * 60; S.place = 'The Hesketh Tavern'; S.inside = true; S.screen = 'place'; render(); fallOffStool(); });
+  expect(await page.evaluate(() => ANIM.kind)).toBe('stoolFall');
+  await page.locator('#stage').click();                                    // tap: straight to the still
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL && STILL.name])).toEqual(['still', 'pubfloor']);
+  await page.locator('#stage').click();                                    // tap: past the still
+  expect(await page.evaluate(() => [ANIM, STILL])).toEqual([null, null]);
+  await page.evaluate(() => { DIALOG = null; thrownOut(); });
+  await page.locator('#stage').click();                                    // tap: past the first half of the sick, to its still
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL && STILL.name])).toEqual(['still', 'sick']);
+  await page.locator('#stage').click();                                    // tap: past the still, to the rest
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, ANIM && ANIM.part[0], STILL])).toEqual(['sick', 0.5, null]);
+  await page.locator('#stage').click();                                    // tap: to the end
+  expect(await page.evaluate(() => ANIM)).toBe(null);
+  expect(await dialogText(page)).toContain('sick in the gutter');
+  expect(errors).toEqual([]);
+});
+
 // ---------- the other stills: each big moment flashes up its own ----------
 test('big moments flash up their stills: a cup of tea, the screw snapping; then what is said', async ({ page }) => {
   const errors = [];
@@ -3049,7 +3084,7 @@ test('the red cog painting: the first time back in the car after the MOT, and th
   await page.evaluate(() => { window.NO_COG_STILL = false; });              // (the other tests turn it off)
   await talk(page);
   await page.locator('.dlg').click();                                       // his verdict: tap to carry on
-  await page.locator('.dlg button', { hasText: 'Back to the car' }).first().click();
+  await walkOutOfMot(page, false);                                         // out of the door and into the car
   await page.waitForFunction(() => STILL && STILL.name === 'cog');          // back in the car: him eyeing the red light
   await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/cog.webp');
   expect(await page.evaluate(() => S.screen)).toBe('city');
@@ -3070,10 +3105,12 @@ test('the blue dress painting: the first time you walk into the house by day and
   await start(page, errors);
   await page.evaluate(() => { window.NO_DRESS_STILL = false; S.mins = 21 * 60; show('room'); });   // 9 at night: she's in her nightie…
   expect(await page.evaluate(() => STILL && STILL.name)).not.toBe('dress');   // …so not this one
+  await idle(page);
   await page.evaluate(() => { DIALOG = null; STILL = null; S.mins = 11 * 60; S.wifeLook = 'pinup'; show('home'); show('room'); });   // by day, in another dress
   expect(await page.evaluate(() => STILL)).toBe(null);
   await page.evaluate(() => { S.wifeLook = 'navy'; show('home'); show('room'); });   // by day, in her blue dress
-  await page.waitForFunction(() => STILL && STILL.name === 'dress');
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, ANIM && ANIM.dur, STILL])).toEqual(['look', 3000, null]);   // 3 seconds of seeing her first…
+  await page.waitForFunction(() => STILL && STILL.name === 'dress');        // …then the painting
   await expect(page.locator('.still.whole img')).toHaveAttribute('src', 'stills/dress.webp');   // shown whole (it stands up)
   await idle(page);
   await page.evaluate(() => { show('home'); show('room'); });               // out and in again
@@ -3081,7 +3118,39 @@ test('the blue dress painting: the first time you walk into the house by day and
   expect(errors).toEqual([]);
 });
 
-test('late at night: she comes into the garage in her nightie (no painting), "Come to bed"; come in the front door and she says it is late (her painting), once a night', async ({ page }) => {
+test('passed out on the floor: tap through it; the night passes with him still on the floor and her in bed', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.mins = 21 * 60; S.flags.onFloor = true; S.flags.wifeOffToBed = true; WIFE.pos = [128, 62]; S.screen = 'room'; render(); sleepItOff(); });
+  expect(await page.evaluate(() => [ANIM.kind, WIFE.pos.join()])).toEqual(['night', '64,92']);   // she's in bed
+  const drawn = await page.evaluate(() => {                              // what's drawn as the night passes
+    const out = [];
+    const realBed = sleepingHusband, realMan = man;
+    sleepingHusband = () => out.push('in bed');
+    man = function (x, y, pose) { out.push(pose); return realMan.apply(this, arguments); };
+    standingMan('room'); SCREENS.room.animate(performance.now() / 1000);
+    sleepingHusband = realBed; man = realMan;
+    return out;
+  });
+  expect(drawn).toContain('lie');                                          // on the floor…
+  expect(drawn).not.toContain('in bed');                                   // …not in bed
+  await page.locator('#stage').click();                                    // tap: on to the morning
+  expect(await page.evaluate(() => ANIM)).toBe(null);
+  expect(await dialogText(page)).toContain('face down on the carpet');
+  expect(errors).toEqual([]);
+});
+
+test('the blue dress painting: not when she is out in the garden and shouts in to you', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { window.NO_DRESS_STILL = false; window.NO_SUNBATHING = false; S.flags.punctured = true; S.mins = 11 * 60; S.wifeLook = 'navy'; for (let d = 0; d < 50; d++) if (hash(d, 17) < 0.5) { S.day = d; break; } });   // a sunny day, late morning: she's out the back
+  await page.evaluate(() => { show('home'); show('room'); });
+  expect(await dialogText(page)).toContain("I'm out here");               // her shout from the back door…
+  expect(await page.evaluate(() => [STILL, S.flags.dressStill])).toEqual([null, undefined]);   // …and no blue dress painting
+  expect(errors).toEqual([]);
+});
+
+test('late at night: she comes into the garage in her nightie (no painting), "Come to bed"; come in the front door: 3 seconds of her, her painting, she says it is late, once a night', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 20 * 60; show('garage'); });           // 8 at night, into the garage
@@ -3089,7 +3158,8 @@ test('late at night: she comes into the garage in her nightie (no painting), "Co
   expect(await dialogText(page)).toContain('Come to bed, Husband');       // …and says it
   expect(await page.evaluate(() => STILL)).toBe(null);                    // no painting this time (Steve)
   await page.evaluate(() => { DIALOG = null; S.flags.wifeWentIn = nightOf(); show("room"); });   // later, in the front door
-  await page.waitForFunction(() => STILL && STILL.name === 'bedtime');
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, ANIM && ANIM.dur, STILL])).toEqual(['look', 3000, null]);   // 3 seconds of seeing her first…
+  await page.waitForFunction(() => STILL && STILL.name === 'bedtime');       // …then her painting
   await expect(page.locator('.still.whole img')).toHaveAttribute('src', 'stills/bedtime.webp');
   expect(await dialogText(page)).toContain("It's late, Husband. Come to bed.");
   await page.evaluate(() => { DIALOG = null; show("home"); show("room"); });  // out and in again: once a night
@@ -3101,7 +3171,7 @@ test('late at night: she comes into the garage in her nightie (no painting), "Co
   expect(errors).toEqual([]);
 });
 
-test('angry in the garage by day: she walks in in shorts and boots, "Hi Husband! I am here to help", then her painting, a tip, and you calm down (once a day)', async ({ page }) => {
+test('angry in the garage by day: she walks in in shorts and boots, "Hi Husband! I am here to help", 4 seconds later her painting (no button), a tip, and you calm down (once a day)', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { window.NO_WIFE_HELP = false; S.mins = 11 * 60; S.anger = 0; show('garage'); });   // 11 in the morning, calm
@@ -3112,8 +3182,11 @@ test('angry in the garage by day: she walks in in shorts and boots, "Hi Husband!
   expect(await page.evaluate(() => WIFE_LOOKS[WIFE_GARAGE_LOOK].boots)).toBe(true);
   expect(await dialogText(page)).toContain("Hi Husband! I'm here to help. What do you want me to do?");   // stops, faces us, says it
   expect(await page.evaluate(() => STILL)).toBe(null);                    // the painting comes after the words
-  await page.locator('.dlg button', { hasText: 'Show her' }).click();
-  await page.waitForFunction(() => STILL && STILL.name === 'garagecall');  // then her painting
+  expect(await page.locator('.dlg button').count()).toBe(0);              // no Show her button (Steve)
+  const said = await page.evaluate(() => performance.now());
+  await page.waitForFunction(() => STILL && STILL.name === 'garagecall');  // then, by itself, her painting…
+  const waited = await page.evaluate(t => performance.now() - t, said);
+  expect(waited).toBeGreaterThan(3500);                                    // …4 seconds later
   await expect(page.locator('.still.whole img')).toHaveAttribute('src', 'stills/garagecall.webp');
   await page.waitForFunction(() => DIALOG && !STILL);                      // then her tip
   expect(await dialogText(page)).toContain('You feel a lot calmer');
@@ -4344,7 +4417,7 @@ test('Steve\'s animations play right through however much you click: pulled over
   expect(errors).toEqual([]);
 });
 
-test('a tap never skips an animation; only a walk, a drawer, a book, the pedal, the horn, a rev and the garage door', async ({ page }) => {
+test('a tap never skips an animation; only a walk, a drawer, a book, the pedal, the horn, a rev, the garage door, a still and the look before one, the pub way out and the night', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await goRoom(page);
@@ -4364,7 +4437,8 @@ test('a tap never skips an animation; only a walk, a drawer, a book, the pedal, 
     ANIM = null;
     return [...new Set(out)].sort();
   });
-  expect(skipped.filter(k => !['book', 'drawer', 'garagedoor', 'horn', 'pedal', 'rev'].includes(k))).toEqual([]);
+  expect(skipped.filter(k => !['book', 'drawer', 'garagedoor', 'horn', 'pedal', 'rev', 'sick', 'stoolFall', 'collapse', 'night'].includes(k))).toEqual([]);
+  expect(await page.evaluate(() => TAP_PAST.includes('still') && TAP_PAST.includes('look'))).toBe(true);   // a still, and the look before one, too
   expect(errors).toEqual([]);
 });
 
@@ -4738,6 +4812,7 @@ test('the puncture always comes in the end: by the fourth daytime drive home fro
   await start(page, errors);
   const got = await page.evaluate(() => {
     PUNCTURE_CHANCE = 1e-9; const real = Math.random; Math.random = () => 0.99;   // (bad luck every time)
+    S.flags.beenIn = true;                                                // (you've been in the house)
     S.mins = 12 * 60; S.screen = 'city'; DIALOG = null;
     const out = [];
     for (let k = 0; k < 4; k++) out.push(punctureOnTheWayHome());
@@ -4824,7 +4899,7 @@ test('everyone who talks makes the speech noise: the tester, the first time too;
   expect(await heard()).toEqual([120]);
   await page.locator('.dlg').click();                                     // …and he answers
   expect(await heard()).toEqual([120]);
-  await choose(page, 'Back to the car');
+  await walkOutOfMot(page);
   await page.evaluate(() => { if (S.screen !== 'city') throw new Error('not on the town map'); show('home'); });   // the town map; then home
   await heard();
   // each of these: [title, words, the voice it's said in (null: nobody's talking)]

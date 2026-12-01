@@ -207,7 +207,7 @@ SCREENS.room.animate = function (t) {
   }
   const goingToBed = ANIM && ANIM.kind === 'night';                  // the night passing after you go to bed
   const nightHalf = goingToBed && (performance.now() - ANIM.t0) / ANIM.dur < 0.5;   // fading out (then black, then the morning fading in)
-  if (goingToBed) sleepingHusband(t);                                 // going to bed: him, in bed beside her (not stood by it: Steve)
+  if (goingToBed && !S.flags.onFloor) sleepingHusband(t);            // going to bed: him, in bed beside her (not stood by it: Steve); passed out, he stays on the floor
   const inBedWithYou = nightHalf && S.flags.bedLate;                 // you went to bed late (she's in her nightie): she comes too
   const inBedNow = S.flags.wifeOffToBed && atBedside();              // he's passed out and she's walked to the bed: she's in it
   const upForHim = (S.flags.wifeWatches || S.flags.wifeOffToBed) && !inBedNow;   // home from the pub: she's up in her nightie, however late (the still: Steve)
@@ -462,7 +462,7 @@ function meHead() {
 // Draw him standing (not while he's walking: the walk draws him)
 function standingMan(screen) {
   if (ANIM && ['walk', 'collapse', 'walkup', 'liftin', 'homeride', 'paperboy'].includes(ANIM.kind)) return;
-  if (ANIM && ANIM.kind === 'night' && screen === 'room') return;    // going to bed: he's in it (life.js draws him there), not stood by it
+  if (ANIM && ANIM.kind === 'night' && screen === 'room' && !S.flags.onFloor) return;   // going to bed: he's in it (life.js draws him there), not stood by it
   const [x, y] = manSpot(screen), m = P(x, y);
   if (screen === 'room' && S.flags.onFloor) return man(m[0], m[1], 'lie', MAN_SIZE.room);   // asleep on the floor
   man(m[0], m[1], 'stand', MAN_SIZE[spotKey(screen)], 0, soakedAtHome() ? SOAKED : null);   // (soaked from the walk home: road.js)

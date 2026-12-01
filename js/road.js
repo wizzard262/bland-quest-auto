@@ -1,5 +1,5 @@
 // Bland Quest Auto: road snags.
-// Now and then on the way home from town (once a game): BANG, a puncture on Mill Lane.
+// Now and then on the way home from town (once a game; never before you've been in the house): BANG, a puncture on Mill Lane.
 //   The spare in the boot is flat. You ring for help: the phone dies. You walk home: it rains, the sky
 //   goes grey, and a car drives through a puddle and soaks you. At home the wife says get a wheel from the
 //   Scrap Yard or a car shop (Worn Out and Tired), and says she'll drive you in her car. You fit the wheel at the roadside.
@@ -38,6 +38,7 @@ const soakedAtHome = () => !!S.road && !!S.road.tellHer;
 // Driving home from town: maybe a puncture. Returns true if it happened (it takes over from going home)
 function punctureOnTheWayHome() {
   if (S.flags.punctured) return false;                              // once a game
+  if (!S.flags.beenIn) return false;                                // not till you've been in the house: you meet her in there first (Steve)
   if (S.screen !== 'city' && S.screen !== 'place') return false;    // only driving home from town
   if (S.mins < 8 * 60 || S.mins >= 17 * 60) return false;           // by day, so she's up when you get home
   const opening = findJob('pickup');
