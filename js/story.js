@@ -290,7 +290,7 @@ function wifeHelpIfDue() {
   if (!wifeHelpDue()) return;
   wifeComesToHelp();
 }
-// She walks across from the door, stops, faces us and says it; 4 seconds later her painting (or tap to see it now); then she sorts you out
+// She walks across from the door, stops, faces us and says it; 4 seconds later her painting (taps don't hurry it); then she sorts you out
 const WIFE_HELP_STILL_MS = 4000;
 function wifeComesToHelp() {
   S.flags.wifeHelped = S.day;                                         // (once a day)
@@ -300,10 +300,11 @@ function wifeComesToHelp() {
   ANIM.then = () => {
     SPEAKER = wifeHead();                                             // her speech bubble, by the workbench
     say('The wife', '"Hi Husband! I\'m here to help. What do you want me to do?"', [
-      { label: 'OK', run() { flashStill('garagecall', wifeHelpsOut); } }   // (no button: a tap, or the wait) then Steve's painting of her
+      { label: 'OK', run() { flashStill('garagecall', wifeHelpsOut); } }   // (no button, and a tap does nothing) then Steve's painting of her
     ]);
     const hello = DIALOG;                                             // her hello, up now
-    setTimeout(() => { if (DIALOG === hello) pickOption(0); }, WIFE_HELP_STILL_MS);   // still up after 4 seconds: on to her painting (Steve)
+    hello.noTap = true;                                               // it waits its 4 seconds
+    setTimeout(() => { if (DIALOG === hello) pickOption(0); }, WIFE_HELP_STILL_MS);   // after 4 seconds: on to her painting (Steve)
   };
 }
 // What her help does: calms you right down, and one tip for whatever you're stuck on

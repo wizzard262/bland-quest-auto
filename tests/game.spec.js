@@ -2972,23 +2972,22 @@ test('sick outside the pub: half the animation, then the still, then the rest; t
   expect(errors).toEqual([]);
 });
 
-test('the pub way out can be tapped through: off the stool to its still; the sick to its still, the still, the rest', async ({ page }) => {
+test('the pub way out cannot be tapped through: off the stool, the sick, and their stills all play out', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 20 * 60; S.place = 'The Hesketh Tavern'; S.inside = true; S.screen = 'place'; render(); fallOffStool(); });
-  expect(await page.evaluate(() => ANIM.kind)).toBe('stoolFall');
-  await page.locator('#stage').click();                                    // tap: straight to the still
-  expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL && STILL.name])).toEqual(['still', 'pubfloor']);
-  await page.locator('#stage').click();                                    // tap: past the still
-  expect(await page.evaluate(() => [ANIM, STILL])).toEqual([null, null]);
+  await page.locator('#stage').click();                                    // tap: nothing
+  expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('stoolFall');
+  await page.waitForFunction(() => STILL && STILL.name === 'pubfloor');
+  await page.locator('#stage').click();                                    // tap on the still: nothing
+  expect(await page.evaluate(() => STILL && STILL.name)).toBe('pubfloor');
+  await idle(page);
   await page.evaluate(() => { DIALOG = null; thrownOut(); });
-  await page.locator('#stage').click();                                    // tap: past the first half of the sick, to its still
-  expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL && STILL.name])).toEqual(['still', 'sick']);
-  await page.locator('#stage').click();                                    // tap: past the still, to the rest
-  expect(await page.evaluate(() => [ANIM && ANIM.kind, ANIM && ANIM.part[0], STILL])).toEqual(['sick', 0.5, null]);
-  await page.locator('#stage').click();                                    // tap: to the end
-  expect(await page.evaluate(() => ANIM)).toBe(null);
-  expect(await dialogText(page)).toContain('sick in the gutter');
+  await page.locator('#stage').click();                                    // tap on the sick: nothing
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL])).toEqual(['sick', null]);
+  await page.waitForFunction(() => STILL && STILL.name === 'sick');
+  await page.locator('#stage').click();
+  expect(await page.evaluate(() => STILL && STILL.name)).toBe('sick');
   expect(errors).toEqual([]);
 });
 
@@ -3118,7 +3117,7 @@ test('the blue dress painting: the first time you walk into the house by day and
   expect(errors).toEqual([]);
 });
 
-test('passed out on the floor: tap through it; the night passes with him still on the floor and her in bed', async ({ page }) => {
+test('passed out on the floor: the night passes with him still on the floor and her in bed; a tap does not skip it', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 21 * 60; S.flags.onFloor = true; S.flags.wifeOffToBed = true; WIFE.pos = [128, 62]; S.screen = 'room'; render(); sleepItOff(); });
@@ -3134,9 +3133,9 @@ test('passed out on the floor: tap through it; the night passes with him still o
   });
   expect(drawn).toContain('lie');                                          // on the floor…
   expect(drawn).not.toContain('in bed');                                   // …not in bed
-  await page.locator('#stage').click();                                    // tap: on to the morning
-  expect(await page.evaluate(() => ANIM)).toBe(null);
-  expect(await dialogText(page)).toContain('face down on the carpet');
+  await page.locator('#stage').click();                                    // tap: nothing
+  expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('night');
+  expect(await dialogText(page)).toContain('face down on the carpet');      // (once the night has passed)
   expect(errors).toEqual([]);
 });
 
@@ -3184,6 +3183,8 @@ test('angry in the garage by day: she walks in in shorts and boots, "Hi Husband!
   expect(await page.evaluate(() => STILL)).toBe(null);                    // the painting comes after the words
   expect(await page.locator('.dlg button').count()).toBe(0);              // no Show her button (Steve)
   const said = await page.evaluate(() => performance.now());
+  await page.locator('.dlg').click();                                     // a tap doesn't hurry it
+  expect(await page.evaluate(() => [!!DIALOG, STILL])).toEqual([true, null]);
   await page.waitForFunction(() => STILL && STILL.name === 'garagecall');  // then, by itself, her painting…
   const waited = await page.evaluate(t => performance.now() - t, said);
   expect(waited).toBeGreaterThan(3500);                                    // …4 seconds later
@@ -4417,7 +4418,7 @@ test('Steve\'s animations play right through however much you click: pulled over
   expect(errors).toEqual([]);
 });
 
-test('a tap never skips an animation; only a walk, a drawer, a book, the pedal, the horn, a rev, the garage door, a still and the look before one, the pub way out and the night', async ({ page }) => {
+test('a tap never skips an animation; only a walk, a drawer, a book, the pedal, the horn, a rev and the garage door', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await goRoom(page);
@@ -4437,8 +4438,8 @@ test('a tap never skips an animation; only a walk, a drawer, a book, the pedal, 
     ANIM = null;
     return [...new Set(out)].sort();
   });
-  expect(skipped.filter(k => !['book', 'drawer', 'garagedoor', 'horn', 'pedal', 'rev', 'sick', 'stoolFall', 'collapse', 'night'].includes(k))).toEqual([]);
-  expect(await page.evaluate(() => TAP_PAST.includes('still') && TAP_PAST.includes('look'))).toBe(true);   // a still, and the look before one, too
+  expect(skipped.filter(k => !['book', 'drawer', 'garagedoor', 'horn', 'pedal', 'rev'].includes(k))).toEqual([]);
+  expect(await page.evaluate(() => TAP_PAST.includes('still') || TAP_PAST.includes('look'))).toBe(false);   // nor a still, nor the look before one
   expect(errors).toEqual([]);
 });
 
