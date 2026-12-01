@@ -1988,7 +1988,7 @@ const ACTIONS = {
       moment('start', 1800); sfx('start');
       if (S.flags.fitted) {                                              // the red light goes off: the end of branch 1 plays out (Steve)
         sfx('fanfare', 0.9);
-        ANIM.then = endingStarts;
+        endingStarts();                                                  // the light's off from now: 3 seconds of it, then YESSS!
         return render();
       }
       return say('Start it', S.flags.codesCleared ? 'It starts. The red light stays off… for two seconds. Then it comes back on.' : 'It starts. The red light stays on.');
@@ -2534,15 +2534,22 @@ const LOOKS = {
   'Manuals': 'Haynes-style manuals: the diesel, the old model, one in German. The page you need is stuck to the next one with oil.',
   'Parts boxes': 'Old parts, wrong parts, returns you never sent back, and a box of hundreds of screws.'
 };
-// The end of branch 1 (Steve): the red light goes off; he punches the air (the victory still); back on the dash, where
-// nothing can be tapped; 4 seconds later a red warning triangle starts blinking, with a beep each time; 6 seconds of
-// that, then the angry still, then what happened
-const END_LOOK_MS = 4000;                                              // back on the dash, all quiet, before the warning light
-const END_BEEPS_MS = 6000;                                             // the warning light blinking and beeping, before the angry still
+// The end of branch 1 (Steve): the key turns and the red light goes off, seen on the dash for 3 seconds; then his
+// YESSS! painting (the victory still); back on the dash, where nothing can be tapped; 2 seconds later a red warning
+// triangle starts blinking, with a beep each time; 5 seconds of that, then his NOOOOO! painting (the abs still), then what happened
+const END_OFF_MS = 3000;                                               // the red light off on the dash, before the YESSS! painting
+const END_LOOK_MS = 2000;                                              // back on the dash, all quiet, before the warning light
+const END_BEEPS_MS = 5000;                                             // the warning light blinking and beeping, before the NOOOOO! painting
 let ENDING = null;                                                     // the end playing out: { warnAt } (null: it isn't). Nothing can be tapped while it is
 function endingStarts() {
-  ENDING = { warnAt: null };
-  flashStill('victory', endingLooks);                                  // YESSS!
+  ENDING = { warnAt: null };                                           // nothing can be tapped from now on
+  setTimeout(endingYes, END_OFF_MS);                                   // the light off, for a while…
+}
+// YESSS!
+function endingYes() {
+  if (!ENDING) return;                                                 // (a new game was started)
+  flashStill('victory', endingLooks);
+  render();
 }
 // Back on the dash: all quiet, for now
 function endingLooks() {
@@ -2555,7 +2562,7 @@ function endingWarns() {
   ENDING.warnAt = performance.now();
   setTimeout(endingStill, END_BEEPS_MS);
 }
-// Then the angry still, and what happened
+// Then the NOOOOO! painting, and what happened
 function endingStill() {
   if (!ENDING) return;
   flashStill('abs', () => {

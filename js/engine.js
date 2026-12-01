@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v130';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v131';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -300,6 +300,7 @@ function garageDoorUp() {
 }
 // Show a screen, remembering where you came from
 function show(screen) {
+  const from = S.screen;                                          // where you were
   if (screen !== S.screen) S.history.push(S.screen);
   if (S.history.length > 30) S.history.shift();
   if (screen === 'city' && S.screen !== 'city') { travelFrom(); camOnPlace(S.place || 'Home'); }   // into town: the map centred on where your car is
@@ -312,8 +313,22 @@ function show(screen) {
   S.screen = screen;
   if (SCREEN_ENTER[screen]) SCREEN_ENTER[screen]();
   render();
+  firstTimeInTheCar(from, screen);                                // the first time back in the car after the MOT, and the first time in the seat in the garage: his painting
   if (droppedOff && S.fine && S.fine.unclamp) clampComesOff('');    // the fine's paid: the clamp's coming off (police.js)
   tellWifeNow();                                                  // come in soaked from the walk home: she has something to say (road.js)
+}
+// Steve's painting of him in the driver's seat, chin on his hand, eyeing the red cog light (stills/cog.webp). Twice in a game:
+//   - the first time back in the car after the MOT (from a place in town to the map)
+//   - the first time in the driver's seat in the garage
+function firstTimeInTheCar(from, screen) {
+  if (window.NO_COG_STILL) return;                                // (the tests turn it off, so they aren't held up by it)
+  const afterMot = from === 'place' && screen === 'city' && S.flags.motDone && !S.flags.cogAfterMot;   // back in the car, the test failed
+  const inGarage = from !== 'dash' && screen === 'dash' && !S.flags.cogInGarage;                       // sat in the car in the garage
+  if (!afterMot && !inGarage) return;
+  if (afterMot) S.flags.cogAfterMot = true;                       // each one only once
+  if (inGarage) S.flags.cogInGarage = true;
+  stillAfter('cog');                                              // flashed up (after whatever's playing, if anything)
+  render();
 }
 function back() {
   const prev = S.history.pop() || 'home';
@@ -577,8 +592,8 @@ function stillAfter(name, mirror = false) {
     flashStill(name, null, mirror);
   };
 }
-// The stills Steve painted (a .webp each); the rest are drawn (a .svg each)
-const PAINTED_STILLS = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'breath', 'breathpass', 'tea', 'click', 'bedtime', 'garagecall'];
+// The stills Steve painted (a .webp each); any others are drawn (a .svg each)
+const PAINTED_STILLS = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'breath', 'breathpass', 'tea', 'click', 'bedtime', 'garagecall', 'cog', 'victory', 'abs'];
 // The paintings shown whole, with dark either side, not cropped to fill the screen: the ones that stand up, and the sick one (Steve's crop: 16:9 would cut the pub sign or his boots)
 const WHOLE_STILLS = ['bedtime', 'garagecall', 'sick'];
 // A still's picture file

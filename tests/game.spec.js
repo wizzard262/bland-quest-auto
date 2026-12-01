@@ -11,7 +11,7 @@ const GAME = pathToFileURL(path.resolve(__dirname, '..', 'index.html')).href;
 // skipOpening: stay in the MOT Test Centre, where the game starts
 async function start(page, errors, skipOpening) {
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help (a test turns them on)
+  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; window.NO_COG_STILL = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help, or the first-time-in-the-car painting (a test turns them on)
   await page.goto(GAME);
   await page.evaluate(() => { localStorage.clear(); });
   await page.reload();
@@ -580,12 +580,13 @@ test('branch 1 can be played from the red light to the end', async ({ page }) =>
   await startCar(page);
   expect(await page.evaluate(() => [ANIM.kind, ANIM.noSkip])).toEqual(['start', true]);
   await page.mouse.click(600, 400); await page.mouse.click(600, 400);       // taps don't skip it…
-  await page.waitForFunction(() => STILL && STILL.name === 'victory');     // …the red light's off: he punches the air
+  expect(await page.evaluate(() => [!!ENDING, STILL])).toEqual([true, null]);   // the red light's off: just the dash for now…
+  await page.waitForFunction(() => STILL && STILL.name === 'victory');     // …3 seconds on: YESSS! (his painting)
   await page.waitForFunction(() => !STILL && ENDING && !ENDING.warnAt);    // back on the dash, all quiet…
   expect(await page.evaluate(() => [S.screen, document.querySelectorAll('#stage .hs, #stage .back, #acts button, .dlg').length, warningOn()])).toEqual(['dash', 0, false]);   // …and nothing to tap
-  await page.waitForFunction(() => ENDING && ENDING.warnAt, null, { timeout: 8000 });   // 4 seconds on: the red warning triangle, blinking
+  await page.waitForFunction(() => ENDING && ENDING.warnAt, null, { timeout: 8000 });   // 2 seconds on: the red warning triangle, blinking
   expect(await page.evaluate(() => [warningOn(), document.querySelectorAll('#stage .hs').length])).toEqual([true, 0]);
-  await page.waitForFunction(() => STILL && STILL.name === 'abs', null, { timeout: 10000 });   // 6 seconds of that: the angry still
+  await page.waitForFunction(() => STILL && STILL.name === 'abs', null, { timeout: 10000 });   // 5 seconds of that: NOOOOO! (his painting)
   expect(await dialogText(page)).toContain('red warning triangle');
   await ok(page);
   expect(await page.evaluate(() => [ENDING, warningOn(), document.querySelectorAll('#stage .hs').length > 0])).toEqual([null, true, true]);   // it's still on; the dash can be tapped again
@@ -3030,8 +3031,8 @@ test('so many cups of tea and nights, and they stop working: then only the pub w
 test('every still on its own: each picture file loads', async ({ page }) => {
   const errors = [];
   await start(page, errors);
-  const PAINTED = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'breath', 'breathpass', 'tea', 'click', 'bedtime', 'garagecall'];   // Steve's paintings
-  for (const name of ['kick', 'pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'sunbathe', 'tea', 'snap', 'click', 'bedtime', 'garagecall', 'victory', 'abs']) {
+  const PAINTED = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'breath', 'breathpass', 'tea', 'click', 'bedtime', 'garagecall', 'cog', 'victory', 'abs'];   // Steve's paintings (all of them now)
+  for (const name of ['kick', 'pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'sunbathe', 'tea', 'snap', 'click', 'bedtime', 'garagecall', 'cog', 'victory', 'abs']) {
     await page.evaluate(n => { flashStill(n); render(); }, name);
     const img = page.locator('.still img');
     const ext = PAINTED.includes(name) ? 'webp' : 'svg';               // Steve's paintings are .webp
@@ -3039,6 +3040,28 @@ test('every still on its own: each picture file loads', async ({ page }) => {
     await expect.poll(() => img.evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
     await idle(page);
   }
+  expect(errors).toEqual([]);
+});
+
+test('the red cog painting: the first time back in the car after the MOT, and the first time in the driver seat in the garage, once each', async ({ page }) => {
+  const errors = [];
+  await start(page, errors, true);                                          // in the MOT Test Centre, before the verdict
+  await page.evaluate(() => { window.NO_COG_STILL = false; });              // (the other tests turn it off)
+  await talk(page);
+  await page.locator('.dlg').click();                                       // his verdict: tap to carry on
+  await page.locator('.dlg button', { hasText: 'Back to the car' }).first().click();
+  await page.waitForFunction(() => STILL && STILL.name === 'cog');          // back in the car: him eyeing the red light
+  await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/cog.webp');
+  expect(await page.evaluate(() => S.screen)).toBe('city');
+  await idle(page);
+  await page.evaluate(() => { S.place = 'MOT Test Centre'; S.inside = false; show('place'); goTo('city'); });   // out of a place and back in the car again
+  expect(await page.evaluate(() => [STILL, ANIM])).toEqual([null, null]);   // only the first time
+  await garage(page);
+  await page.evaluate(() => goTo('dash'));                                  // into the driver's seat in the garage
+  expect(await page.evaluate(() => [S.screen, STILL && STILL.name])).toEqual(['dash', 'cog']);
+  await idle(page);
+  await page.evaluate(() => { show('garage'); goTo('dash'); });             // out and in again
+  expect(await page.evaluate(() => STILL)).toBe(null);                      // only the first time
   expect(errors).toEqual([]);
 });
 
@@ -3734,7 +3757,7 @@ test('Steve\'s paintings: the splash, passed out at home, the kick, the pub floo
   const errors = [];
   await start(page, errors);
   expect(await page.evaluate(() => ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'tea', 'victory'].map(stillSrc))).toEqual(
-    ['stills/splash.webp', 'stills/asleep.webp', 'stills/kick.webp', 'stills/pubfloor.webp', 'stills/sick.webp', 'stills/sunbathe.webp', 'stills/snap.webp', 'stills/tea.webp', 'stills/victory.svg']);
+    ['stills/splash.webp', 'stills/asleep.webp', 'stills/kick.webp', 'stills/pubfloor.webp', 'stills/sick.webp', 'stills/sunbathe.webp', 'stills/snap.webp', 'stills/tea.webp', 'stills/victory.webp']);
   await page.evaluate(() => { flashStill('asleep'); render(); });             // passed out at home
   const img = page.locator('.still img');
   await expect(img).toHaveAttribute('src', 'stills/asleep.webp');
