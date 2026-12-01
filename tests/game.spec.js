@@ -11,7 +11,7 @@ const GAME = pathToFileURL(path.resolve(__dirname, '..', 'index.html')).href;
 // skipOpening: stay in the MOT Test Centre, where the game starts
 async function start(page, errors, skipOpening) {
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; window.NO_COG_STILL = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help, or the first-time-in-the-car painting (a test turns them on)
+  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; window.NO_COG_STILL = true; window.NO_DRESS_STILL = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help, or the first-time paintings (in the car, her blue dress) (a test turns them on)
   await page.goto(GAME);
   await page.evaluate(() => { localStorage.clear(); });
   await page.reload();
@@ -3031,8 +3031,8 @@ test('so many cups of tea and nights, and they stop working: then only the pub w
 test('every still on its own: each picture file loads', async ({ page }) => {
   const errors = [];
   await start(page, errors);
-  const PAINTED = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'breath', 'breathpass', 'tea', 'click', 'bedtime', 'garagecall', 'cog', 'victory', 'abs'];   // Steve's paintings (all of them now)
-  for (const name of ['kick', 'pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'sunbathe', 'tea', 'snap', 'click', 'bedtime', 'garagecall', 'cog', 'victory', 'abs']) {
+  const PAINTED = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'breath', 'breathpass', 'tea', 'click', 'bedtime', 'garagecall', 'cog', 'victory', 'abs', 'dress'];   // Steve's paintings (all of them now)
+  for (const name of ['kick', 'pubfloor', 'sick', 'asleep', 'breath', 'breathpass', 'splash', 'sunbathe', 'tea', 'snap', 'click', 'bedtime', 'garagecall', 'cog', 'victory', 'abs', 'dress']) {
     await page.evaluate(n => { flashStill(n); render(); }, name);
     const img = page.locator('.still img');
     const ext = PAINTED.includes(name) ? 'webp' : 'svg';               // Steve's paintings are .webp
@@ -3061,6 +3061,22 @@ test('the red cog painting: the first time back in the car after the MOT, and th
   expect(await page.evaluate(() => [S.screen, STILL && STILL.name])).toEqual(['dash', 'cog']);
   await idle(page);
   await page.evaluate(() => { show('garage'); goTo('dash'); });             // out and in again
+  expect(await page.evaluate(() => STILL)).toBe(null);                      // only the first time
+  expect(errors).toEqual([]);
+});
+
+test('the blue dress painting: the first time you walk into the house by day and she is in it, once; not in another dress or at night', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { window.NO_DRESS_STILL = false; S.mins = 21 * 60; show('room'); });   // 9 at night: she's in her nightie…
+  expect(await page.evaluate(() => STILL && STILL.name)).not.toBe('dress');   // …so not this one
+  await page.evaluate(() => { DIALOG = null; STILL = null; S.mins = 11 * 60; S.wifeLook = 'pinup'; show('home'); show('room'); });   // by day, in another dress
+  expect(await page.evaluate(() => STILL)).toBe(null);
+  await page.evaluate(() => { S.wifeLook = 'navy'; show('home'); show('room'); });   // by day, in her blue dress
+  await page.waitForFunction(() => STILL && STILL.name === 'dress');
+  await expect(page.locator('.still.whole img')).toHaveAttribute('src', 'stills/dress.webp');   // shown whole (it stands up)
+  await idle(page);
+  await page.evaluate(() => { show('home'); show('room'); });               // out and in again
   expect(await page.evaluate(() => STILL)).toBe(null);                      // only the first time
   expect(errors).toEqual([]);
 });

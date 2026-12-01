@@ -595,6 +595,16 @@ function shoutFromGarden() {
 // Out in the garden: there she is; the first time ever, the still of her flashes up (never again),
 // after a second of seeing the garden (Steve)
 const GARDEN_LOOK_MS = 1000;
+// The first time you walk into the house and she's in there in her blue dress (by day): Steve's painting of her in it (stills/dress.webp)
+function firstSightInHouse() {
+  if (window.NO_DRESS_STILL) return;                                  // (the tests turn it off, so they aren't held up by it)
+  if (S.flags.dressStill) return;                                     // you've seen it before
+  const look = S.wifeLook || 'navy';                                  // what she's wearing by day
+  if (look !== 'navy') return;                                        // not the blue dress
+  if (isBedtime() || wifeSunbathing()) return;                        // in her nightie, or out the back on her lounger
+  S.flags.dressStill = true;
+  stillAfter('dress');                                                // flashed up (after whatever's playing, if anything)
+}
 function firstSightInGarden() {
   if (!wifeSunbathing()) return;
   S.flags.gardenSeen = S.day;                                         // no more shouting in today
@@ -1609,6 +1619,7 @@ const SCREEN_ENTER = {
     if (S.flags.drunkHome) return drunkCollapse();                     // home from the pub: he doesn't get far
     if (wifeWantsYouUp()) return wifeAtTheDoor();                      // late: she's up in her nightie and wants you in bed (Steve's painting)
     shoutFromGarden();                                                // she's out the back: she shouts in to you
+    firstSightInHouse();                                              // she's in, in her blue dress: Steve's painting, the first time
   },
   garden() { firstSightInGarden(); },                                 // out there on her lounger: the still, the first time
   shelf() { handbookNotOnShelf(); },                                // looking for the handbook: not here
