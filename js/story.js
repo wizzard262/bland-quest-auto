@@ -15,6 +15,14 @@ function STORY_START() {
   S.inside = true;
   lead('pickup', 'tester', 'Talk to the tester', 'you', 'obviously', 'place:MOT Test Centre');
 }
+// The first time you talk to the tester: 3 seconds at his counter, then Steve's painting of him handing over the failure sheet
+//   (stills/mot.webp, from mot2.png), the usual way; his words wait for it
+const MOT_LOOK_MS = 3000;
+function motStill() {
+  if (window.NO_MOT_STILL) return;                                   // (the tests turn it off, so the start of every test isn't held up)
+  moment('look', MOT_LOOK_MS);                                       // you're at the counter…
+  ANIM.then = () => flashStill('mot');                               // …then the painting
+}
 // The tester gives the verdict: great car, but the red light is a fail. Then the real job starts
 function motVerdict() {
   S.flags.motDone = true;
@@ -1425,6 +1433,7 @@ const TALK = {
     if (!S.flags.motDone) {
       closeLead('tester', 'ok');
       motVerdict();                                                   // the real job starts here
+      motStill();                                                     // 3 seconds at his counter, then Steve's painting; then what he says
       return say('MOT Test Centre', '"Lovely car, this. Brakes are good, tyres are good, lights are good. Not a spot of rust."\n\n"But there\'s a red light on the dashboard. That\'s a fail."\n\nHe hands you the failure sheet.', [{ label: 'OK', run() {
         SPEAKER = keeperHead();                                       // tap to carry on: then he waits for your questions
         say('MOT Test Centre', '"Anything else, mate?"', testerQuestions());

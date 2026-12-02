@@ -11,7 +11,7 @@ const GAME = pathToFileURL(path.resolve(__dirname, '..', 'index.html')).href;
 // skipOpening: stay in the MOT Test Centre, where the game starts
 async function start(page, errors, skipOpening) {
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; window.NO_COG_STILL = true; window.NO_DRESS_STILL = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help, or the first-time paintings (in the car, her blue dress) (a test turns them on)
+  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; window.NO_COG_STILL = true; window.NO_DRESS_STILL = true; window.NO_MOT_STILL = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help, or the first-time paintings (in the car, her blue dress, the MOT) (a test turns them on)
   await page.goto(GAME);
   await page.evaluate(() => { localStorage.clear(); });
   await page.reload();
@@ -3081,6 +3081,29 @@ test('every still on its own: each picture file loads', async ({ page }) => {
     await expect.poll(() => img.evaluate(i => i.complete && i.naturalWidth > 0)).toBe(true);
     await idle(page);
   }
+  expect(errors).toEqual([]);
+});
+
+test('the MOT painting: the first time you talk to the tester, 3 seconds at his counter, then the painting, then his verdict; not again', async ({ page }) => {
+  const errors = [];
+  await start(page, errors, true);                                        // still in the MOT Test Centre
+  await page.evaluate(() => { window.NO_MOT_STILL = false; });           // (the other tests turn it off)
+  await page.locator('.hs[data-go="act:talk"]').click();
+  await page.waitForFunction(() => ANIM && ANIM.kind === 'look');      // up to his counter (a walk), then at his counter…
+  const lookFrom = Date.now();
+  expect(await page.evaluate(() => STILL)).toBe(null);
+  expect(await page.locator('.dlg').count()).toBe(0);                   // …his words wait
+  await page.waitForFunction(() => STILL && STILL.name === 'mot');      // then the painting…
+  expect(Date.now() - lookFrom).toBeGreaterThan(2500);                  // …after about 3 seconds
+  expect(await page.locator('.still img').getAttribute('src')).toBe('stills/mot.webp');
+  await idle(page);
+  expect(await dialogText(page)).toContain('red light on the dashboard');   // then his verdict
+  await page.locator('.dlg').click();
+  await page.mouse.click(1100, 850);                                      // tap away from his questions
+  await page.locator('.hs[data-go="act:talk"]').click();                // talk to him again: no painting
+  expect(await page.evaluate(() => STILL)).toBe(null);
+  await idle(page);
+  expect(await page.evaluate(() => STILL)).toBe(null);
   expect(errors).toEqual([]);
 });
 
