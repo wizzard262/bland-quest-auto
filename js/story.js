@@ -639,44 +639,47 @@ function afterWhatsPlaying(next) {
   };
 }
 // ---------- the wife at the computer (Steve) ----------
-// The first time you walk in and there's a computer job to do: she's bent over the computer desk; 3 seconds of that,
-// then Steve's painting of it (stills/computer.webp, from computer3.png); then she's standing by the desk and tells you
-// what she's found: the computer job that'll get you on. Once a game, in her blue dress, by day
+// Twice a game, when you walk in and she's there (not asleep, not in her nightie, not out in the garden): she's bent over the
+// computer desk; 3 seconds of that, then Steve's painting of it (stills/computer.webp, from computer3.png); then she's standing
+// by the desk and tells you what she's found: the computer job that'll get you on.
+//   1. after the engine scan (you've the codes): what's next on the computer, Reedit first
+//   2. when you need the wiring diagram for the soldering: it's on Weak-a-pedia
+// The apps by the names on the screen: Reedit (the forum), Weak-a-pedia (TechDocs), Zamanon, Thee Bay
 const PC_LOOK_MS = 3000;
 // What she's found, for each computer lead: the most useful first (a lead id, then her words)
 const PC_HINTS = [
-  ['forum', 'There\'s a forum for your car. Loads of people with the same red light. Have a look.'],
-  ['fusediagram', 'The fuse box diagram\'s on TechDocs. Copy it into your notebook.'],
-  ['wire-colours', 'The wiring diagram\'s on TechDocs. It says which wire goes where.'],
-  ['ebuy-reader', 'There\'s a proper code reader on Thee Bay. Used, but proper.'],
-  ['mega-reader', 'Zamanon have a code reader. Cheap. It\'d come tomorrow.'],
+  ['wire-colours', 'The wiring diagram\'s on Weak-a-pedia. It says which wire goes where.'],
+  ['forum', 'There\'s a forum, Reedit. Loads of people with the same red light. Have a look.'],
+  ['fusediagram', 'The fuse box diagram\'s on Weak-a-pedia. Copy it into your notebook.'],
   ['bat-online', 'You can get those little batteries on Zamanon. They\'d come tomorrow.'],
   ['ten-online', 'Zamanon do whole socket sets. It\'d come tomorrow.'],
   ['ebuy-lot', 'Thee Bay has a job lot of sensors. Three hundred of them. One\'s bound to fit.'],
   ['mega-sensor', 'Zamanon have a sensor that fits all models. It says so. With a little star.'],
-  ['techdocs', 'The car people have their own technical pages. TechDocs. Very official.']
+  ['techdocs', 'Look it up on Weak-a-pedia, Husband. It\'s all on there.']
 ];
 // What she'd tell you about the computer job you've got on (null: none)
 function pcHint() {
-  for (const [id, words] of PC_HINTS) if (leadOpen(id)) return words;   // one she knows about
-  for (const j of S.jobs) {                                           // any other computer lead
-    const l = j.leads.find(x => x.status === 'open' && x.go && x.go.startsWith('app:'));
-    if (l) return 'It\'s on the computer: ' + l.text.charAt(0).toLowerCase() + l.text.slice(1) + '.';
-  }
+  for (const [id, words] of PC_HINTS) if (leadOpen(id)) return words;
+  return null;
+}
+// Which time this would be: 'wiring' (you need the wiring diagram), 'scan' (after the engine scan), or null (not due)
+function pcWifeOccasion() {
+  if (leadOpen('wire-colours') && !S.flags.pcWifeWiring) return 'wiring';   // the soldering: which wire goes where
+  if (S.flags.codes && !S.flags.pcWife && pcHint()) return 'scan';          // you've had the engine scanned: what's next
   return null;
 }
 // Is she due at the computer as you come in?
 function wifeAtComputerDue() {
   if (window.NO_PC_WIFE) return false;                                // (the tests turn it off, so they aren't held up by it)
-  if (S.flags.pcWife) return false;                                   // once a game
   if ((S.wifeLook || 'navy') !== 'navy') return false;                // the painting's her blue dress
-  if (isBedtime() || wifeSunbathing()) return false;                  // in her nightie, or out the back
+  if (isBedtime() || wifeSunbathing()) return false;                  // asleep, in her nightie, or out the back: she's not there at the computer
   if (S.flags.wifeWatches || S.flags.wifeOffToBed || S.flags.onFloor) return false;   // home from the pub: not now
-  return !!pcHint();                                                  // a computer job to do
+  return !!pcWifeOccasion();
 }
 function wifeAtComputer() {
   if (!wifeAtComputerDue()) return;
-  S.flags.pcWife = true;
+  if (pcWifeOccasion() === 'wiring') S.flags.pcWifeWiring = true;     // (the wiring time)
+  S.flags.pcWife = true;                                              // (the after-the-scan time: done too, either way)
   S.flags.chairOut = true;                                            // she's pushed the computer chair aside (and leaves it there)
   PC_WIFE.state = 'bent';                                             // you come in and there she is (life.js)
   WIFE.pos = PC_WIFE_AT.slice();

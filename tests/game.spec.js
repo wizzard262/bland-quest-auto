@@ -3152,6 +3152,8 @@ test('the wife at the computer: the first time you walk in with a computer job, 
   await start(page, errors);
   await page.evaluate(() => { window.NO_PC_WIFE = false; S.mins = 11 * 60; show('home'); show('room'); });   // no computer job yet…
   expect(await page.evaluate(() => [PC_WIFE.state, S.flags.pcWife || false])).toEqual([null, false]);   // …so not yet
+  await page.evaluate(() => { job('codes', 'Get the codes read', null); lead('codes', 'mega-reader', 'Buy your own code reader on Zamanon', 'Sparky', 'fairly sure', 'app:MegaMart'); show('home'); show('room'); });
+  expect(await page.evaluate(() => PC_WIFE.state)).toBe(null);             // a computer job, but before the engine scan: not yet
   await page.evaluate(() => { readCodes('a reader'); DIALOG = null; show('home'); show('room'); });   // the forum's a lead now
   expect(await page.evaluate(() => [PC_WIFE.state, ANIM && ANIM.kind, ANIM && ANIM.dur, STILL])).toEqual(['bent', 'look', 3000, null]);   // bent over the desk, for 3 seconds…
   expect(await page.evaluate(() => S.flags.chairOut)).toBe(true);         // she's pushed the chair aside
@@ -3161,17 +3163,25 @@ test('the wife at the computer: the first time you walk in with a computer job, 
   expect(await page.evaluate(() => PC_WIFE.state)).toBe('stand');          // (standing by the desk underneath it)
   const words = await dialogText(page);                                    // then what she's found
   expect(words).toContain('looking for something to help');
-  expect(words).toContain('forum');
+  expect(words).toContain('Reedit');                                      // what's next after the scan: the forum
   expect(await page.evaluate(() => WIFE.pos.join() === PC_WIFE_AT.join())).toBe(true);   // by the desk
   await page.locator('.dlg').click();
   expect(await page.evaluate(() => PC_WIFE.state)).toBe('back');           // back to her round
   await page.waitForFunction(() => PC_WIFE.state === null);
   await page.evaluate(() => { show('home'); show('room'); });               // out and in again: not again
   expect(await page.evaluate(() => [PC_WIFE.state, STILL])).toEqual([null, null]);
+  await page.evaluate(() => { job('new-sensor', 'Fit the new sensor', null); lead('new-sensor', 'wire-colours', 'Find out which wire goes where', 'you', 'sure', 'app:TechDocs'); show('home'); show('room'); });
+  expect(await page.evaluate(() => PC_WIFE.state)).toBe('bent');           // the soldering's wiring diagram: she's at it again
+  await page.waitForFunction(() => STILL && STILL.name === 'computer');
+  expect(await dialogText(page)).toContain('on Weak-a-pedia. It says which wire goes where');
+  await page.locator('.dlg').click();
+  await page.waitForFunction(() => PC_WIFE.state === null);
+  await page.evaluate(() => { show('home'); show('room'); });               // and not a third time
+  expect(await page.evaluate(() => PC_WIFE.state)).toBe(null);
   expect(errors).toEqual([]);
 });
 
-test('the wife at the computer waits: not the same time in as the blue dress painting, not at night, not in another dress', async ({ page }) => {
+test('the wife at the computer waits: not the same time in as the blue dress painting, not at night, not in another dress, not out in the garden', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { window.NO_PC_WIFE = false; window.NO_DRESS_STILL = false; readCodes('a reader'); DIALOG = null; S.mins = 21 * 60; show('home'); show('room'); });
@@ -3179,7 +3189,11 @@ test('the wife at the computer waits: not the same time in as the blue dress pai
   await idle(page);
   await page.evaluate(() => { DIALOG = null; QUEUE.length = 0; S.flags.wifeBedCall = null; S.mins = 11 * 60; S.wifeLook = 'pinup'; show('home'); show('room'); });
   expect(await page.evaluate(() => PC_WIFE.state)).toBe(null);             // another dress: no
-  await page.evaluate(() => { S.wifeLook = 'navy'; show('home'); show('room'); });
+  await page.evaluate(() => { S.wifeLook = 'navy'; S.flags.punctured = true; window.NO_SUNBATHING = false; while (hash(S.day, 17) >= 0.5) S.day++; show('home'); });
+  expect(await page.evaluate(() => wifeSunbathing())).toBe(true);           // she's out on her lounger
+  await page.evaluate(() => show('room'));
+  expect(await page.evaluate(() => [PC_WIFE.state, S.flags.dressStill || false])).toEqual([null, false]);   // out in the garden: no (and no dress painting)
+  await page.evaluate(() => { DIALOG = null; QUEUE.length = 0; window.NO_SUNBATHING = true; show('home'); show('room'); });
   expect(await page.evaluate(() => [PC_WIFE.state, S.flags.dressStill])).toEqual([null, true]);   // the blue dress painting first…
   await idle(page);
   await page.evaluate(() => { show('home'); show('room'); });
