@@ -468,6 +468,7 @@ function boozeNow() {
 }
 // A drink (or more) on top of what's still in you
 function boozeAdd(n) {
+  if (n > 0) BOOZE_UP = performance.now();                             // going up: the BEER bar shakes (art.js)
   const level = boozeNow() + n;
   S.booze = { level, at: nowAbs() };
 }

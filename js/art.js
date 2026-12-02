@@ -239,17 +239,24 @@ function meterRight(kind, s) {
   const beerSlot = textW('BEER') * 3 + HUD_METER.gap + HUD_METER.barW;   // BEER at its biggest: word, gap, bar
   return W - (4 + beerSlot + HUD_METER.between) * s;            // ANGER: left of that
 }
-// The anger bar: green, then orange, then red; it shakes when it goes up, and all the time over half (faster the angrier)
+// How a meter bar shakes (both meters, the same way: Steve): a quick shake when it goes up, and all the time over half (faster the fuller)
+//   pct: how full, 0 to 100; upAt: when it last went up (performance.now()). Returns the extra classes and the start of its style
+function meterShake(pct, upAt) {
+  const bump = performance.now() - upAt < 700 ? ' bump' : '';                   // just gone up
+  if (pct <= 50) return `${bump}" style="`;                                     // half full or less: still
+  const speed = (0.5 - (pct - 50) / 50 * 0.42).toFixed(2);                      // one shake: half a second, down to 0.08 s when full
+  return `${bump} shaking" style="--speed:${speed}s;`;
+}
+// The anger bar: green, then orange, then red; it shakes
 let ANGER_UP = 0;                                           // when anger last went up (performance.now())
 function angerBar(anger, x, y, w, h) {
   const colour = anger < 40 ? 'calm' : anger < 70 ? 'cross' : 'furious';
-  const bump = performance.now() - ANGER_UP < 700 ? ' bump' : '';
-  const shake = anger > 50 ? ` shaking" style="--speed:${(0.5 - (anger - 50) / 50 * 0.42).toFixed(2)}s;` : '" style="';
-  LABELS.push(`<div class="anger ${colour}${bump}${shake}left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%"><i style="width:${anger}%"></i></div>`);
+  LABELS.push(`<div class="anger ${colour}${meterShake(anger, ANGER_UP)}left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%"><i style="width:${anger}%"></i></div>`);
 }
-// The BEER bar, right of the anger bar: amber, filling with each drink, emptying as it wears off
+// The BEER bar, right of the anger bar: amber, filling with each drink, emptying as it wears off; it shakes too
+let BOOZE_UP = 0;                                           // when the beer last went up (performance.now())
 function boozeBar(pct, x, y, w, h) {
-  LABELS.push(`<div class="anger booze" style="left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%"><i style="width:${pct}%"></i></div>`);
+  LABELS.push(`<div class="anger booze${meterShake(pct, BOOZE_UP)}left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%"><i style="width:${pct}%"></i></div>`);
 }
 // The job's words, cut short with '..' if they'd run into the meters (only on the big town map, where the strip is twice size)
 function fitJob(words, room, s) {

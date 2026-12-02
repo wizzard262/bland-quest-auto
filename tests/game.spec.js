@@ -3564,6 +3564,8 @@ test('the meters sit side by side, ANGER left of BEER, and grow (word and bar) a
   expect(full.aH).toBeGreaterThan(empty.aH * 2.5);                        // the bars grow taller as they fill
   expect(full.bH).toBeGreaterThan(empty.bH * 2.5);
   expect(await page.evaluate(() => [meterTextSize(0), meterTextSize(50), meterTextSize(100), meterBarH(0), meterBarH(100)])).toEqual([1, 2, 3, 5, 16]);   // and so do their words, up to the strip's height
+  await expect(page.locator('.anger.booze.shaking')).toHaveCount(1);     // over half, both shake: BEER too…
+  await expect(page.locator('.anger.furious.shaking')).toHaveCount(1);   // …as well as ANGER
   expect(errors).toEqual([]);
 });
 
