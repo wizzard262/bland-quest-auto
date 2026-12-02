@@ -11,7 +11,7 @@ const GAME = pathToFileURL(path.resolve(__dirname, '..', 'index.html')).href;
 // skipOpening: stay in the MOT Test Centre, where the game starts
 async function start(page, errors, skipOpening) {
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; window.NO_COG_STILL = true; window.NO_DRESS_STILL = true; window.NO_MOT_STILL = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help, or the first-time paintings (in the car, her blue dress, the MOT) (a test turns them on)
+  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; window.NO_COG_STILL = true; window.NO_DRESS_STILL = true; window.NO_MOT_STILL = true; window.NO_PC_WIFE = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help, or the first-time paintings (in the car, her blue dress, the MOT, her at the computer) (a test turns them on)
   await page.goto(GAME);
   await page.evaluate(() => { localStorage.clear(); });
   await page.reload();
@@ -3144,6 +3144,46 @@ test('the blue dress painting: the first time you walk into the house by day and
   await idle(page);
   await page.evaluate(() => { show('home'); show('room'); });               // out and in again
   expect(await page.evaluate(() => STILL)).toBe(null);                      // only the first time
+  expect(errors).toEqual([]);
+});
+
+test('the wife at the computer: the first time you walk in with a computer job, she is bent over the desk, then the painting, then she tells you what she found; once', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { window.NO_PC_WIFE = false; S.mins = 11 * 60; show('home'); show('room'); });   // no computer job yet…
+  expect(await page.evaluate(() => [PC_WIFE.state, S.flags.pcWife || false])).toEqual([null, false]);   // …so not yet
+  await page.evaluate(() => { readCodes('a reader'); DIALOG = null; show('home'); show('room'); });   // the forum's a lead now
+  expect(await page.evaluate(() => [PC_WIFE.state, ANIM && ANIM.kind, ANIM && ANIM.dur, STILL])).toEqual(['bent', 'look', 3000, null]);   // bent over the desk, for 3 seconds…
+  expect(await page.evaluate(() => S.flags.chairOut)).toBe(true);         // she's pushed the chair aside
+  expect(await page.locator('.dlg').count()).toBe(0);
+  await page.waitForFunction(() => STILL && STILL.name === 'computer');    // …then the painting, shown whole
+  await expect(page.locator('.still.whole img')).toHaveAttribute('src', 'stills/computer.webp');
+  expect(await page.evaluate(() => PC_WIFE.state)).toBe('stand');          // (standing by the desk underneath it)
+  const words = await dialogText(page);                                    // then what she's found
+  expect(words).toContain('looking for something to help');
+  expect(words).toContain('forum');
+  expect(await page.evaluate(() => WIFE.pos.join() === PC_WIFE_AT.join())).toBe(true);   // by the desk
+  await page.locator('.dlg').click();
+  expect(await page.evaluate(() => PC_WIFE.state)).toBe('back');           // back to her round
+  await page.waitForFunction(() => PC_WIFE.state === null);
+  await page.evaluate(() => { show('home'); show('room'); });               // out and in again: not again
+  expect(await page.evaluate(() => [PC_WIFE.state, STILL])).toEqual([null, null]);
+  expect(errors).toEqual([]);
+});
+
+test('the wife at the computer waits: not the same time in as the blue dress painting, not at night, not in another dress', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { window.NO_PC_WIFE = false; window.NO_DRESS_STILL = false; readCodes('a reader'); DIALOG = null; S.mins = 21 * 60; show('home'); show('room'); });
+  expect(await page.evaluate(() => PC_WIFE.state)).toBe(null);             // at night (her nightie): no
+  await idle(page);
+  await page.evaluate(() => { DIALOG = null; QUEUE.length = 0; S.flags.wifeBedCall = null; S.mins = 11 * 60; S.wifeLook = 'pinup'; show('home'); show('room'); });
+  expect(await page.evaluate(() => PC_WIFE.state)).toBe(null);             // another dress: no
+  await page.evaluate(() => { S.wifeLook = 'navy'; show('home'); show('room'); });
+  expect(await page.evaluate(() => [PC_WIFE.state, S.flags.dressStill])).toEqual([null, true]);   // the blue dress painting first…
+  await idle(page);
+  await page.evaluate(() => { show('home'); show('room'); });
+  expect(await page.evaluate(() => PC_WIFE.state)).toBe('bent');           // …her at the computer the next time in
   expect(errors).toEqual([]);
 });
 

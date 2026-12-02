@@ -168,9 +168,10 @@ SCREENS.room = {
     onLeft(6, 75, 85, 26, 35, hex('#2a5070'));                                        // its screen
     ibox(72, 9, 86, 14, 24, 25, C.greyDark);                                          // the keyboard
     letterRack();                                                                       // the letter rack, at the right-hand end
-    for (const [lx, ly] of [[73, 22], [85, 22], [73, 32], [85, 32]]) ibox(lx, ly, lx + 2, ly + 2, 0, 13, C.bench);   // chair legs
-    ibox(72, 21, 88, 35, 13, 15, C.wood);                                             // the seat
-    ibox(72, 33, 88, 36, 15, 29, C.bench);                                            // its back (towards you)
+    const cx = S.flags.chairOut ? -18 : 0;                                            // the chair: pulled up to the desk, or pushed aside (the wife moved it, story.js)
+    for (const [lx, ly] of [[73, 22], [85, 22], [73, 32], [85, 32]]) ibox(lx + cx, ly, lx + cx + 2, ly + 2, 0, 13, C.bench);   // chair legs
+    ibox(72 + cx, 21, 88 + cx, 35, 13, 15, C.wood);                                   // the seat
+    ibox(72 + cx, 33, 88 + cx, 36, 15, 29, C.bench);                                  // its back (towards you)
     // the kitchen: units along the back wall, a sink, the kettle, cupboards above
     ibox(104, 0, 178, 18, 0, 30, C.white, C.steel2);                                  // the units and the worktop
     for (const x of [104, 129, 154]) onLeft(18, x + 2, x + 22, 4, 26, shade(C.white, 0.93));   // cupboard doors

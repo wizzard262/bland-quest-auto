@@ -626,12 +626,74 @@ function firstSightInHouse() {
   if (look !== 'navy') return;                                        // not the blue dress
   if (isBedtime() || wifeSunbathing()) return;                        // in her nightie, or out the back on her lounger
   S.flags.dressStill = true;
-  if (!ANIM) return lookThenDress();                                  // nothing playing: straight in
+  afterWhatsPlaying(lookThenDress);
+  return true;                                                        // (it's on: nothing else first-time this time in)
+}
+// Run `next` once the moment playing now has finished (or straight away, if nothing is playing)
+function afterWhatsPlaying(next) {
+  if (!ANIM) return next();                                           // nothing playing: straight in
   const before = ANIM.then;                                           // something playing: after it
   ANIM.then = () => {
     if (before) before();
-    lookThenDress();
+    next();
   };
+}
+// ---------- the wife at the computer (Steve) ----------
+// The first time you walk in and there's a computer job to do: she's bent over the computer desk; 3 seconds of that,
+// then Steve's painting of it (stills/computer.webp, from computer3.png); then she's standing by the desk and tells you
+// what she's found: the computer job that'll get you on. Once a game, in her blue dress, by day
+const PC_LOOK_MS = 3000;
+// What she's found, for each computer lead: the most useful first (a lead id, then her words)
+const PC_HINTS = [
+  ['forum', 'There\'s a forum for your car. Loads of people with the same red light. Have a look.'],
+  ['fusediagram', 'The fuse box diagram\'s on TechDocs. Copy it into your notebook.'],
+  ['wire-colours', 'The wiring diagram\'s on TechDocs. It says which wire goes where.'],
+  ['ebuy-reader', 'There\'s a proper code reader on Thee Bay. Used, but proper.'],
+  ['mega-reader', 'Zamanon have a code reader. Cheap. It\'d come tomorrow.'],
+  ['bat-online', 'You can get those little batteries on Zamanon. They\'d come tomorrow.'],
+  ['ten-online', 'Zamanon do whole socket sets. It\'d come tomorrow.'],
+  ['ebuy-lot', 'Thee Bay has a job lot of sensors. Three hundred of them. One\'s bound to fit.'],
+  ['mega-sensor', 'Zamanon have a sensor that fits all models. It says so. With a little star.'],
+  ['techdocs', 'The car people have their own technical pages. TechDocs. Very official.']
+];
+// What she'd tell you about the computer job you've got on (null: none)
+function pcHint() {
+  for (const [id, words] of PC_HINTS) if (leadOpen(id)) return words;   // one she knows about
+  for (const j of S.jobs) {                                           // any other computer lead
+    const l = j.leads.find(x => x.status === 'open' && x.go && x.go.startsWith('app:'));
+    if (l) return 'It\'s on the computer: ' + l.text.charAt(0).toLowerCase() + l.text.slice(1) + '.';
+  }
+  return null;
+}
+// Is she due at the computer as you come in?
+function wifeAtComputerDue() {
+  if (window.NO_PC_WIFE) return false;                                // (the tests turn it off, so they aren't held up by it)
+  if (S.flags.pcWife) return false;                                   // once a game
+  if ((S.wifeLook || 'navy') !== 'navy') return false;                // the painting's her blue dress
+  if (isBedtime() || wifeSunbathing()) return false;                  // in her nightie, or out the back
+  if (S.flags.wifeWatches || S.flags.wifeOffToBed || S.flags.onFloor) return false;   // home from the pub: not now
+  return !!pcHint();                                                  // a computer job to do
+}
+function wifeAtComputer() {
+  if (!wifeAtComputerDue()) return;
+  S.flags.pcWife = true;
+  S.flags.chairOut = true;                                            // she's pushed the computer chair aside (and leaves it there)
+  PC_WIFE.state = 'bent';                                             // you come in and there she is (life.js)
+  WIFE.pos = PC_WIFE_AT.slice();
+  afterWhatsPlaying(() => {
+    moment('look', PC_LOOK_MS);                                       // 3 seconds of her there…
+    ANIM.then = () => {
+      PC_WIFE.state = 'stand';                                        // (under the painting, she straightens up)
+      flashStill('computer', pcWifeSays);                             // …then the painting
+    };
+  });
+}
+// Standing by the desk: what she's found
+function pcWifeSays() {
+  SPEAKER = wifeHead();
+  say('The wife', '"I\'ve been on the computer, Husband, looking for something to help. ' + pcHint() + '"', [
+    { label: 'OK', run() { PC_WIFE.state = 'back'; } }                // then back to what she was doing
+  ]);
 }
 // Three seconds of seeing her in the room, then the painting
 function lookThenDress() {
@@ -1653,7 +1715,8 @@ const SCREEN_ENTER = {
     delete S.flags.wifeWalksIn;                                       // she's in ahead of you
     if (S.flags.drunkHome) return drunkCollapse();                     // home from the pub: he doesn't get far
     if (wifeWantsYouUp()) return wifeAtTheDoor();                      // late: she's up in her nightie and wants you in bed (Steve's painting)
-    firstSightInHouse();                                              // she's in, in her blue dress: Steve's painting, the first time
+    if (firstSightInHouse()) return;                                  // she's in, in her blue dress: Steve's painting, the first time
+    wifeAtComputer();                                                 // a computer job on: she's at the computer, the first time (Steve's painting)
     shoutFromGarden();                                                // she's out the back: she shouts in to you (after the check above: mid-shout she counts as in the room)
   },
   garden() { firstSightInGarden(); },                                 // out there on her lounger: the still, the first time

@@ -199,6 +199,42 @@ function wifeMove(t) {
   }
   WIFE.k = (WIFE.k + 1) % WIFE_ROUTE.length; WIFE.t0 = t; WIFE.pos = [to[0], to[1]]; WIFE.walk = undefined;
 }
+// The wife at the computer (story.js, wifeAtComputer): bent over the desk, then standing by it to talk, then walking back to her round
+//   state: null (her usual round), 'bent' over the desk, 'stand' by it, 'back' walking back to where she was going
+const PC_WIFE = { state: null };
+const PC_WIFE_AT = [80, 22];                                         // where she stands: in front of the computer (she's pushed the chair aside)
+const PC_WIFE_HANDS = [79, 12, 25];                                  // her hands, on the keyboard
+// Draw her at the computer, if she's there (true if she was drawn)
+function pcWifeDraw(t) {
+  if (!PC_WIFE.state) return false;
+  const look = S.wifeLook || 'navy';
+  if (PC_WIFE.state === 'bent') {                                    // bent over the desk, smiling round at us
+    WIFE.pos = PC_WIFE_AT.slice();
+    wifeBent(PC_WIFE_AT[0], PC_WIFE_AT[1], PC_WIFE_HANDS, look);
+  } else if (PC_WIFE.state === 'stand') {                            // standing by the desk, talking to you
+    WIFE.pos = PC_WIFE_AT.slice();
+    wife(PC_WIFE_AT[0], PC_WIFE_AT[1], look, { facing: 'front' });
+  } else if (pcWifeWalkBack(t)) {                                    // walking back to her round…
+    wife(WIFE.pos[0], WIFE.pos[1], look, { walk: WIFE.walk, facing: WIFE.facing });
+  } else {
+    return false;                                                    // …and back on it
+  }
+  WIFE.t0 = t; WIFE.last = t;                                        // (her round waits for her)
+  moveWifeTap(WIFE.pos, [-18, 14]);
+  return true;
+}
+// One step back towards where her round had got to; false once she's there (and back on her round)
+function pcWifeWalkBack(t) {
+  const to = WIFE_ROUTE[WIFE.k];                                     // where she was
+  const dt = Math.min(0.1, t - WIFE.last);
+  const dx = to[0] - WIFE.pos[0], dy = to[1] - WIFE.pos[1], d = Math.hypot(dx, dy);
+  if (d < 0.5) { PC_WIFE.state = null; WIFE.walk = undefined; return false; }   // there
+  const go = Math.min(d, WIFE_SPEED * dt);
+  WIFE.facing = facingFor(WIFE.pos, to);
+  WIFE.pos = [WIFE.pos[0] + dx / d * go, WIFE.pos[1] + dy / d * go];
+  WIFE.walk = t * 9;
+  return true;
+}
 SCREENS.room.animate = function (t) {
   ISO.ox = VIEW.room[0]; ISO.oy = VIEW.room[1];
   if (S.flags.onFloor && !(ANIM && ANIM.kind === 'collapse')) {       // asleep on the floor: Zs rising off him
@@ -219,6 +255,7 @@ SCREENS.room.animate = function (t) {
   if (wifeSunbathing() && !goingToBed) return;                        // out in the back garden on her lounger (screens.js)
   if (nightHalf && S.flags.bedOut) return;                           // you went to bed by day while she was out there: not in here as it goes dark
   if (goingToBed && !nightHalf) WIFE.k = 0;                                         // the morning, fading in: she's up, dressed, wherever her day starts (it changed while it was black)
+  if (pcWifeDraw(t)) return;                                         // at the computer (story.js)
   wifeMove(t);
   const bedtime = isBedtime() && !goingToBed;                        // from 7 in the evening (and all through the night) she's in her nightie
   wife(WIFE.pos[0], WIFE.pos[1], bedtime ? 'nightie' : (S.wifeLook || 'navy'), { walk: WIFE.walk, facing: WIFE.facing, sit: WIFE.sit, hip: WIFE.hip });

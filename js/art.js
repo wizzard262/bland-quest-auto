@@ -789,8 +789,13 @@ function wifeTop(K, x, y, facing, hip, sitting, ph, head) {
   if (side) arm(x + (dir > 0 ? 1 : -2), 1, false);                          // side on: the near arm
   else { arm(x - 5, -1, false); arm(x + 4, 1, !!hip); }
   if (K.pearls && !back) for (let k = -2; k <= 1; k++) rect(x + k, y - 30 + (k === -2 || k === 1 ? 0 : 1), 1, 1, C.white);
-  // the head: its own way, or the same way as her body
-  const hf = head || facing, quarter = hf === 'quarter';
+  wifeHeadAt(K, x, y, head || facing);                                    // the head: its own way, or the same way as her body
+}
+// Her neck, face and hair, for a body whose feet are at x, y (her neck is 33 up): hf = which way her head faces
+//   ('front', 'back', 'left', 'right', or 'quarter': half turned to us, looking right)
+function wifeHeadAt(K, x, y, hf) {
+  const skin = C.skin;
+  const quarter = hf === 'quarter';
   const hside = hf === 'left' || hf === 'right', hback = hf === 'back', hdir = hf === 'left' ? -1 : 1;
   // neck and face (turned; from behind you see her hair)
   rect(x - 1, y - 33, 2, 2, skin);
@@ -819,6 +824,31 @@ function wifeTop(K, x, y, facing, hip, sitting, ph, head) {
   if (K.band) rowAt(x, y - 39, 6, K.band);
   if (K.scarf) rowAt(x, y - 40, 6, K.scarf);
   if (K.earrings && !hback) { if (hside) rect(x - hdir, y - 35, 1, 1, K.earrings); else { rect(x - 3, y - 35, 1, 1, K.earrings); rect(x + 2, y - 35, 1, 1, K.earrings); } }
+}
+// Bent over the computer desk, like Steve's painting: side on, legs straight, her top half leaning right over the desk,
+//   hands on the keyboard, her face turned to us. wx, wy: her feet (world); hands: where her hands rest (world, with height)
+function wifeBent(wx, wy, hands, lookId) {
+  const K = WIFE_LOOKS[lookId] || WIFE_LOOKS.navy;
+  const [fx, fy] = P(wx, wy), x = Math.round(fx), y = Math.round(fy);   // her feet, on screen
+  const [hx, hy] = P(...hands).map(Math.round);                         // her hands, on screen
+  const dress = K.dress, dark = shade(K.dress, 0.75), skin = C.skin;
+  const hipX = x - 1, hipY = y - 21;                                    // her hips, pushed back
+  for (const [top, foot] of [[hipX - 1, x - 2], [hipX + 1, x + 1]]) {  // legs: straight, a little apart, in heels
+    pipe(top + 0.5, hipY + 2, foot + 0.5, y - 2, 2, skin);
+    rect(foot - 1, y - 1, 3, 1, K.shoes);                               // the shoe…
+    rect(foot - 1, y - 2, 1, 1, K.shoes);                               // …and its heel
+  }
+  for (let k = 0; k < 11; k++) rowAt(hipX, hipY - 2 + k, 9 - Math.floor(k / 4), k === 10 ? dark : dress);   // the pencil skirt, to her knees
+  const sx = hx - 3, sy = hy - 5;                                       // her shoulders: just back from her hands, above them (leaning, not folded over)
+  for (let k = 0; k <= 10; k++) {                                       // her back, leaning right over the desk: a solid band from hips to shoulders
+    const bx = Math.round(lerp(hipX, sx, k / 10)), by = Math.round(lerp(hipY - 1, sy, k / 10));
+    rect(bx - 2, by - 2, 5, 5, dress);
+  }
+  for (let k = 3; k <= 9; k++) rect(Math.round(lerp(hipX, sx, k / 10)), Math.round(lerp(hipY - 1, sy, k / 10)) + 3, 1, 1, dark);   // the shadow under her
+  line(sx, sy, hx, hy, skin);                                           // her arms, down to the keyboard
+  line(sx - 1, sy + 1, hx - 1, hy, skin);
+  if (K.pearls) for (let k = 0; k < 3; k++) rect(sx + k, sy - 1 + (k === 1 ? 1 : 0), 1, 1, C.white);   // her pearls
+  wifeHeadAt(K, sx + 2, sy + 31, 'front');                              // her head, beyond her shoulders, smiling round at us
 }
 // Where her head is on screen (for her speech bubble's arrow)
 function wifeHead() {
