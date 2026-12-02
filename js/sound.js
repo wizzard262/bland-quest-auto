@@ -445,6 +445,47 @@ SOUNDS.rollerdoor = t => {                                          // a roller 
   tone(t, [60, 85], 1.15, 0.05, 'sawtooth'); tone(t + 1.1, 120, 0.08, 0.08, 'square');   // …and a clunk at the top
 };
 SOUNDS.glass = t => { hiss(t, 5000, 0.25, 0.2, 'highpass'); for (let i = 0; i < 9; i++) tone(t + 0.03 + i * 0.045 + Math.random() * 0.04, 2400 + Math.random() * 2600, 0.06, 0.035); };   // breaking glass, and bits tinkling down
+// ---------- the siren and the glass smash (Steve picked these for now, 2026-12-02: "none is good", so they may change) ----------
+// A held note whose pitch slides through points [[seconds, Hz], ...], through a lowpass filter; fades in and out at its ends
+function slide(at, type, pts, len, vol, lowpass) {
+  const o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain();
+  o.type = type;
+  o.frequency.setValueAtTime(pts[0][1], at);
+  for (const [t, hz] of pts.slice(1)) o.frequency.linearRampToValueAtTime(hz, at + t);
+  f.type = 'lowpass'; f.frequency.value = lowpass;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.03);              // in…
+  g.gain.setValueAtTime(vol, at + len - 0.1);                       // …held…
+  g.gain.exponentialRampToValueAtTime(0.0001, at + len);            // …and out
+  o.connect(f); f.connect(g); g.connect(MASTER);
+  o.start(at); o.stop(at + len + 0.05);
+}
+// The ANGER meter's full: an air-raid siren, winding up from low to a howl, then dropping (option 4)
+SOUNDS.alarm = t => {
+  const pts = [[0, 150], [0.8, 850], [1.1, 860], [1.5, 380]];
+  slide(t, 'sawtooth', pts, 1.5, 0.12, 3000);
+  slide(t, 'sawtooth', pts.map(([s, hz]) => [s, hz * 1.012]), 1.5, 0.12, 3000);   // a second one, slightly out of tune: the howl
+};
+// One bit of glass hitting the floor: a tick and a few out-of-tune partials, gone fast
+function shard(at, hz, vol) {
+  for (const [k, v, len] of [[1, 1, 0.09], [2.32, 0.6, 0.06], [4.25, 0.35, 0.04]]) {
+    if (hz * k < 16000) tone(at, hz * k, len + Math.random() * 0.05, vol * v);
+  }
+  hiss(at, 6000, 0.02, vol * 0.8, 'highpass', 0.7);
+}
+// The headlight kicked in (option B, "headlight crunch"): a sharp crack, the plastic giving, the crunch, then bits bouncing off the floor,
+// as long as the still is up
+SOUNDS.smash = t => {
+  const len = (typeof STILL_MS === 'number' ? STILL_MS : 1800) / 1000;            // as long as the still
+  hiss(t, 1000, 0.04, 1.0, 'highpass', 0.7);                                       // the crack
+  tone(t, [300, 90], 0.12, 0.35);                                                  // the housing giving
+  hiss(t + 0.01, 1800, 0.35, 0.6, 'bandpass', 2);                                  // the crunch
+  hiss(t + 0.03, 4000, 0.5, 0.35, 'highpass', 0.7);
+  for (let i = 0; i < 28; i++) {                                                   // bits bouncing off the floor, most at the start
+    const r = Math.pow(Math.random(), 2);
+    shard(t + 0.05 + r * (len - 0.3), 1500 + Math.random() * 3000, 0.14 * (1 - r * 0.8));
+  }
+};
 SOUNDS.angerup = t => { tone(t, [260, 620], 0.28, 0.05, 'sawtooth'); tone(t, [130, 310], 0.28, 0.04, 'square'); };   // anger rising
 SOUNDS.msgtone = t => { tone(t, 2093, 0.08, 0.07, 'square'); tone(t + 0.13, 2093, 0.08, 0.07, 'square'); };   // a text message: beep beep
 SOUNDS.plink = t => { tone(t, [1900, 1300], 0.09, 0.06); };

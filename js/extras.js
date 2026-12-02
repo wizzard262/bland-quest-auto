@@ -55,7 +55,7 @@ function rageCutscene(side) {
   // He runs at the car; as the boot hits the headlight the still flashes up, with the noise of it (Steve);
   // then the glass flies, he stands there… and swears
   momentWithStill('rage', RAGE_MS, RAGE_HIT, 'kick', {
-    atStill() { sfx('kick'); sfx('glass', 0.05); },                       // the noise, as the still shows
+    atStill() { sfx('smash'); },                                          // the noise, as the still shows: a loud glass smash, ringing on as long as the still is up (Steve)
     then() {
       RAGE.done = true;
       sfx('thud');
@@ -70,7 +70,11 @@ function rageCutscene(side) {
 }
 
 // Lose your temper: he kicks a headlight (left, right, left…). Only the headlights break; one that's smashed already just gets kicked again
+// First the ANGER meter's word fills the screen with a siren (Steve); then the kick
 function breakSomething() {
+  meterFull('ANGER', true, kickAHeadlight);
+}
+function kickAHeadlight() {
   S.anger = 40;
   S.kicks = (S.kicks || 0) + 1;
   S.flags.kicksSincePint = (S.flags.kicksSincePint || 0) + 1;             // counts towards "only a pint will do"

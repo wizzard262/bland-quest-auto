@@ -481,14 +481,20 @@ const boozePercent = () => Math.min(100, Math.round(boozeNow() / BOOZE_FULL * 10
 const drinksToday = () => (S.drinks && S.drinks.day === S.day ? S.drinks.n : 0);
 // Still drunk? (from being thrown out until 7 the next morning, or a night's sleep)
 const isDrunk = () => !!S.flags.drunkTill && nowAbs() < S.flags.drunkTill;
-// The fourth drink: you slide off your bar stool onto the floor
+// The fourth drink: the BEER meter's full, its word fills the screen (no siren: Steve); then you slide off your bar stool onto the floor
 function fallOffStool() {
+  const short = BOOZE_FULL - boozeNow();                               // a drink or two had worn off: the meter's still full now
+  if (short > 0) boozeAdd(short);
+  meterFull('BEER', false, offTheStool);                               // the big BEER first
+  SPEAKER = keeperHead();
+  say('The Hesketh Tavern', '"Right. That\'s your fourth, and you\'re on my floor. Out."', [{ label: 'OK', run: thrownOut }]);
+}
+// Off the stool and flat on the floor
+function offTheStool() {
   S.flags.pubSat = false;                                              // off the stool…
   S.flags.pubFloor = true;                                             // …and on the floor
   moment('stoolFall', 1800); sfx('thud');
   stillAfter('pubfloor');                                              // flat on the pub floor
-  SPEAKER = keeperHead();
-  say('The Hesketh Tavern', '"Right. That\'s your fourth, and you\'re on my floor. Out."', [{ label: 'OK', run: thrownOut }]);
 }
 // The barman warns you with every drink, firmer each time; if you've been thrown out before, he brings it up
 const BARMAN_WARNS = [

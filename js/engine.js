@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v134';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v135';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -143,6 +143,15 @@ const WASTED_TRIP = 8;
 // The wife says something that's no help: that winds you up (Steve)
 const WIFE_NO_HELP = 5;
 function wifeWindsYouUp() { anger(WIFE_NO_HELP); }
+// A meter fills to 100 (Steve): its word grows till it fills the screen, flashing orange and red; then what happens next
+//   word: 'ANGER' (with a short siren) or 'BEER' (no siren: you're too far gone to hear one); then: what comes after (the kick, the fall)
+const METER_FULL_MS = 1500;                                        // how long the big word plays
+function meterFull(word, siren, then) {
+  moment('meterFull', METER_FULL_MS);                              // the big word (MOMENTS.meterFull, life.js)
+  ANIM.word = word;                                                // which word it draws
+  ANIM.then = then;                                                // what plays after it
+  if (siren) sfx('alarm');                                         // a short siren with it
+}
 function kickSomething() {
   if (typeof breakSomething === 'function') return breakSomething();   // you break something on the car (extras.js)
   const broken = ['the wheelie bin', 'the garage door', 'your toolbox', 'the recycling', 'your own foot'];

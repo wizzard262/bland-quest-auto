@@ -205,6 +205,40 @@ function ringingPhone(t) {
   const who = CALL.who.toUpperCase();                               // who's ringing: above it, kept on screen
   text(who, W - 3 * s - textW(who) * s, y - 12 * s, C.warm, s);
 }
+// THE METERS, side by side at the right of the strip: ANGER on the left, BEER on the right (Steve)
+// The fuller a meter is, the bigger it gets: its word grows (1, 2, then 3 times size) and its bar grows taller, both up to the strip's height
+const HUD_METER = { barW: 32, gap: 3, between: 6, minH: 5, maxH: 16, strip: 18 };   // bar width; label-to-bar gap; space between the two; bar heights; the strip's height
+// How big a meter's word is drawn at this fullness (0 to 100): 1, 2, then 3 times size
+function meterTextSize(pct) {
+  if (pct >= 67) return 3;                                  // two thirds full and over: as tall as the strip allows
+  if (pct >= 34) return 2;                                  // a third full and over
+  return 1;                                                 // nearly empty: small
+}
+// How tall a meter's bar is at this fullness (0 to 100)
+function meterBarH(pct) {
+  const fill = Math.max(0, Math.min(100, pct)) / 100;       // 0 to 1
+  return Math.round(HUD_METER.minH + (HUD_METER.maxH - HUD_METER.minH) * fill);
+}
+// Draw one meter: its word, then its bar to the right of it. right = where the bar ends; s = the strip's pixel size
+//   kind: 'anger' or 'booze' (the bar's colours and shaking, below). Returns where the word starts (its left edge)
+function meter(word, pct, right, s, kind) {
+  const barH = meterBarH(pct) * s;                          // the bar, taller the fuller it is
+  const barX = right - HUD_METER.barW * s;                      // the bar's left edge
+  const barY = (HUD_METER.strip * s - barH) / 2;                // centred in the strip, top to bottom
+  const ts = meterTextSize(pct) * s;                        // the word's pixel size
+  const wordX = barX - HUD_METER.gap * s - textW(word) * ts;    // the word, just left of its bar (it grows leftwards)
+  const wordY = Math.round((HUD_METER.strip * s - 5 * ts) / 2); // centred in the strip too
+  text(word, wordX, wordY, C.dim, ts);
+  if (kind === 'anger') angerBar(pct, barX, barY, HUD_METER.barW * s, barH);
+  else boozeBar(pct, barX, barY, HUD_METER.barW * s, barH);
+  return wordX;
+}
+// Where a meter's bar ends: BEER's at the right of the strip; ANGER's leaves room for the biggest BEER word between them
+function meterRight(kind, s) {
+  if (kind === 'booze') return W - 4 * s;                   // BEER: at the right
+  const beerSlot = textW('BEER') * 3 + HUD_METER.gap + HUD_METER.barW;   // BEER at its biggest: word, gap, bar
+  return W - (4 + beerSlot + HUD_METER.between) * s;            // ANGER: left of that
+}
 // The anger bar: green, then orange, then red; it shakes when it goes up, and all the time over half (faster the angrier)
 let ANGER_UP = 0;                                           // when anger last went up (performance.now())
 function angerBar(anger, x, y, w, h) {
@@ -213,11 +247,17 @@ function angerBar(anger, x, y, w, h) {
   const shake = anger > 50 ? ` shaking" style="--speed:${(0.5 - (anger - 50) / 50 * 0.42).toFixed(2)}s;` : '" style="';
   LABELS.push(`<div class="anger ${colour}${bump}${shake}left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%"><i style="width:${anger}%"></i></div>`);
 }
-// The BOOZE bar, under the anger bar: amber, filling with each drink, emptying as it wears off
+// The BEER bar, right of the anger bar: amber, filling with each drink, emptying as it wears off
 function boozeBar(pct, x, y, w, h) {
   LABELS.push(`<div class="anger booze" style="left:${x / W * 100}%;top:${y / H * 100}%;width:${w / W * 100}%;height:${h / H * 100}%"><i style="width:${pct}%"></i></div>`);
 }
-// ---------- the same strip on every world screen: time, task, anger, phone ----------
+// The job's words, cut short with '..' if they'd run into the meters (only on the big town map, where the strip is twice size)
+function fitJob(words, room, s) {
+  const most = Math.floor((room + s) / (4 * s));            // how many letters fit
+  if (words.length <= most) return words;                   // they all fit
+  return words.slice(0, Math.max(0, most - 2)) + '..';      // cut short
+}
+// ---------- the same strip on every world screen: time, task, anger, beer, phone ----------
 // s = how big the pixels of the strip are (2 on the bigger city picture, so it reads the same)
 let HUD_SHOWN = false;                                      // does the screen now showing have the strip (and so the phone)?
 function hud() {
@@ -226,11 +266,10 @@ function hud() {
   const s = W > 500 ? 2 : 1;                               // the town map is bigger: draw the strip twice size there
   rect(0, 0, W, 18 * s, C.ink);
   text(info.clock, 4 * s, 3 * s, C.dim, s);
-  text('JOB: ' + info.task, 4 * s, 10 * s, C.ui, s);
-  text('ANGER', W - 74 * s, 3 * s, C.dim, s);
-  angerBar(info.anger, W - 50 * s, 3 * s, 46 * s, 5 * s);           // the anger bar (it shakes when you're wound up)
-  text('BOOZE', W - 74 * s, 10 * s, C.dim, s);
-  boozeBar(info.booze || 0, W - 50 * s, 10 * s, 46 * s, 5 * s);     // under it, how drunk you are (it wears off)
+  meter('BEER', info.booze || 0, meterRight('booze', s), s, 'booze');            // how drunk you are (it wears off)
+  const angerLeft = meter('ANGER', info.anger, meterRight('anger', s), s, 'anger');   // how wound up (it shakes when you are)
+  const room = angerLeft - 8 * s;                                                // the space the job has, left of the meters
+  text(fitJob('JOB: ' + info.task, room, s), 4 * s, 10 * s, C.ui, s);
   // phone in your pocket, with a red dot for unread texts (while it rings, it's drawn moving instead: ringingPhone)
   const [x, y] = phoneIconAt(s);
   if (!CALL) phoneIcon(x, y, s, info.unread);

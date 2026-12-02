@@ -860,6 +860,20 @@ MOMENTS.rage = function (p) {                                        // he runs 
     rect(x, y, 2, 1 + (k % 2), k % 3 ? hex('#c8e0f0') : C.white);
   }
 };
+// ----- a meter full: its word grows to fill the screen, flashing orange and red (meterFull, engine.js) -----
+const METER_FLASH = [hex('#f0a020'), C.red];                         // orange, then red, then orange…
+MOMENTS.meterFull = function (p, t) {
+  const word = ANIM.word;
+  const biggest = Math.floor(W * 0.94 / textW(word));                // as big as fits across the screen
+  const grow = ease(Math.min(1, p / 0.35));                         // it grows over the first third, then holds
+  const size = Math.max(3, Math.round(lerp(3, biggest, grow)));     // its pixel size now
+  const x = Math.round((W - textW(word) * size) / 2);              // in the middle of the screen
+  const y = Math.round((H - 5 * size) / 2);
+  const edge = Math.max(1, Math.round(size / 4));                   // a dark edge round the letters, so they stand out
+  for (const [dx, dy] of [[-1, -1], [0, -1], [1, -1], [-1, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) text(word, x + dx * edge, y + dy * edge, C.ink, size);
+  const colour = METER_FLASH[Math.floor(t / 0.12) % 2];             // flashing, about 8 times a second
+  text(word, x, y, colour, size);
+};
 // ----- too many drinks -----
 MOMENTS.stoolFall = function (p) {                                   // he sways on his stool, tips over, and lands flat on the floor
   const seat = [PUB.stools[0], PUB_SEAT_Y], floor = PUB_FLOOR_AT;

@@ -756,7 +756,9 @@ test('losing it at 100 anger: he kicks a headlight in (a job to replace it); onl
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { anger(100); render(); });
-  expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('rage');
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, ANIM && ANIM.word, S.anger])).toEqual(['meterFull', 'ANGER', 100]);   // first the big ANGER, the meter still full…
+  await page.waitForFunction(() => ANIM && ANIM.kind === 'rage');      // …then he runs at the car
+  expect(await page.evaluate(() => S.anger)).toBe(40);
   await ok(page);
   expect(await page.evaluate(() => S.jobs.filter(j => j.id.startsWith('broke-')).map(j => j.id))).toEqual(['broke-headlight']);
   for (let i = 0; i < 4; i++) { await page.evaluate(() => { anger(100); render(); }); await ok(page); }   // the other one, then nothing new
@@ -1426,6 +1428,7 @@ test('kicks take turns: the left headlight, then (mirrored) the right, then the 
   await start(page, errors);
   const kick = async () => {
     await page.evaluate(() => { anger(100); render(); });
+    await page.waitForFunction(() => ANIM && ANIM.kind === 'rage');     // (after the big ANGER)
     const seen = await page.evaluate(() => [RAGE.mirror, canvas.style.transform]);
     await ok(page);
     return seen;
@@ -1735,6 +1738,8 @@ test('lose your temper and something on the car breaks; the anger bar goes red a
   await page.evaluate(() => { S.anger = 0; anger(55); render(); });
   await expect(page.locator('.anger.cross.shaking')).toHaveCount(1);     // over half: orange, shaking
   await page.evaluate(() => { anger(50); render(); });                 // full: a cutscene, wherever you are
+  expect(await page.evaluate(() => [S.screen, ANIM && ANIM.kind])).toEqual(['home', 'meterFull']);   // the big ANGER, where you are…
+  await page.waitForFunction(() => ANIM && ANIM.kind === 'rage');      // …then the kick
   expect(await page.evaluate(() => [S.screen, ANIM && ANIM.kind])).toEqual(['rage', 'rage']);
   expect(await dialogText(page)).toContain('$%$£$%^%^');                // he swears (in symbols)
   await ok(page);
@@ -2977,7 +2982,9 @@ test('the pub way out cannot be tapped through: off the stool, the sick, and the
   await start(page, errors);
   await page.evaluate(() => { S.mins = 20 * 60; S.place = 'The Hesketh Tavern'; S.inside = true; S.screen = 'place'; render(); fallOffStool(); });
   await page.locator('#stage').click();                                    // tap: nothing
-  expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('stoolFall');
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, ANIM && ANIM.word])).toEqual(['meterFull', 'BEER']);   // the big BEER first
+  await page.locator('#stage').click();                                    // tap: nothing
+  await page.waitForFunction(() => ANIM && ANIM.kind === 'stoolFall');    // then off the stool
   await page.waitForFunction(() => STILL && STILL.name === 'pubfloor');
   await page.locator('#stage').click();                                    // tap on the still: nothing
   expect(await page.evaluate(() => STILL && STILL.name)).toBe('pubfloor');
@@ -3540,12 +3547,42 @@ test('the wife sits on the sofa with her legs crossed, turned side-on, her face 
 });
 
 // ---------- the BOOZE meter, stuck at the car door, pulled over, the dice, the headlight off the shelf, the wife asleep, spiders ----------
-test('the BOOZE meter: each drink fills it, it wears off an hour a drink, and sleep clears it; under ANGER on the strip', async ({ page }) => {
+test('the meters sit side by side, ANGER left of BEER, and grow (word and bar) as they fill', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  const bars = () => page.evaluate(() => {
+    const box = el => el.getBoundingClientRect();
+    const a = box(document.querySelector('.anger:not(.booze)')), b = box(document.querySelector('.anger.booze'));
+    return { aLeft: a.left, bLeft: b.left, aMid: a.top + a.height / 2, bMid: b.top + b.height / 2, aH: a.height, bH: b.height };
+  });
+  await page.evaluate(() => { S.anger = 0; S.booze = null; S.screen = 'home'; render(); });
+  const empty = await bars();
+  expect(empty.aLeft).toBeLessThan(empty.bLeft);                          // ANGER on the left, BEER on the right…
+  expect(Math.abs(empty.aMid - empty.bMid)).toBeLessThan(1);             // …in one row
+  await page.evaluate(() => { S.anger = 99; boozeAdd(4); render(); });
+  const full = await bars();
+  expect(full.aH).toBeGreaterThan(empty.aH * 2.5);                        // the bars grow taller as they fill
+  expect(full.bH).toBeGreaterThan(empty.bH * 2.5);
+  expect(await page.evaluate(() => [meterTextSize(0), meterTextSize(50), meterTextSize(100), meterBarH(0), meterBarH(100)])).toEqual([1, 2, 3, 5, 16]);   // and so do their words, up to the strip's height
+  expect(errors).toEqual([]);
+});
+
+test('the BEER meter fills up as he falls off the stool, even if a drink had worn off', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.mins = 20 * 60; S.place = 'The Hesketh Tavern'; S.inside = true; S.screen = 'place'; S.booze = { level: 3, at: nowAbs() }; render(); fallOffStool(); });
+  expect(await page.evaluate(() => [boozePercent(), ANIM.word, S.flags.pubFloor || false])).toEqual([100, 'BEER', false]);   // full, the big word, still on the stool
+  await page.waitForFunction(() => ANIM && ANIM.kind === 'stoolFall');
+  expect(await page.evaluate(() => S.flags.pubFloor)).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('the BEER meter: each drink fills it, it wears off an hour a drink, and sleep clears it; beside ANGER on the strip', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 18 * 60; boozeAdd(2); render(); });
   expect(await page.evaluate(() => [boozeNow(), boozePercent(), boozeDrinks()])).toEqual([2, 50, 2]);
-  await expect(page.locator('.anger.booze')).toHaveCount(1);              // the bar, under ANGER
+  await expect(page.locator('.anger.booze')).toHaveCount(1);              // the bar, beside ANGER
   await page.evaluate(() => pass(90));                                      // an hour and a half later
   expect(await page.evaluate(() => [boozeNow(), boozeDrinks()])).toEqual([0.5, 1]);
   await page.evaluate(() => pass(30));                                      // and it's gone
