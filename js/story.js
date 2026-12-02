@@ -2157,6 +2157,7 @@ const ACTIONS = {
     S.flags.n3lost = true;
     anger(10);
     moment('nutDrop', 1700); sfx('drop');
+    stillAfter('nut');                                                // once it's bounced off the screen: Steve's painting of it (stills/nut.webp, from nut4.png); then on under the car
     job('nut3', 'Find nut 3', 'sensor-off');
     lead('nut3', 'search', 'Search the garage floor', 'you', 'hopeful', 'garage');
     say('Nut 3', 'It comes off, drops, bounces off your face… and bounces out from under the car. You hear it skitter across the garage floor. Then nothing.');

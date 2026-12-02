@@ -740,14 +740,19 @@ test('the taxi and the bus have their lights on at night, and none by day', asyn
   expect(errors).toEqual([]);
 });
 
-test('a big moment plays before its message: the nut drops and rolls away', async ({ page }) => {
+test('a big moment plays before its message: the nut drops and rolls away, then its painting', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.flags.codes = true; S.flags.sensorJob = true; S.bought = { 'Socket set': { kind: 'box', n: 1 } }; job('sensor-off', 'Get the old sensor off', 'light'); S.screen = 'underZoom'; render(); });
   await tap(page, 'act:nut3');
-  expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('nutDrop');
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL])).toEqual(['nutDrop', null]);
   expect(await page.locator('.dlg').count()).toBe(0);                  // the message waits…
+  await page.waitForFunction(() => STILL && STILL.name === 'nut');     // …the painting, once the nut's off the screen…
+  await page.locator('#stage').click();                                // (a tap doesn't skip it)
+  expect(await page.evaluate(() => STILL && STILL.name)).toBe('nut');
+  expect(await page.locator('.dlg').count()).toBe(0);
   await idle(page);
+  expect(await page.evaluate(() => S.screen)).toBe('underZoom');       // …then on under the car
   expect(await page.locator('.dlg').count()).toBe(1);                  // …until the nut has rolled away
   expect(errors).toEqual([]);
 });
