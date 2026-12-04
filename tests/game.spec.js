@@ -508,7 +508,9 @@ test('branch 1 can be played from the red light to the end', async ({ page }) =>
   await tap(page, 'act:takeTorch'); await ok(page);
   expect(await page.locator('.hs[data-go="act:takeTorch"]').count()).toBe(0);             // taken: not in the drawer any more
   await page.evaluate(() => { S.screen = 'home'; S.place = null; render(); });
-  await goRoom(page); await act(page, 'Look for batteries'); await ok(page);
+  await goRoom(page); await act(page, 'Look for batteries');
+  expect(await page.evaluate(() => STILL && STILL.name)).toBe('torch');   // the kitchen drawer's batteries go in: Steve's painting
+  await ok(page);
   await garage(page);
   await garageTap(page, 'Search under the tool chest');
   await aimTorch(page, ...NUT_SPOT); await ok(page);                                     // the beam finds it
@@ -1030,12 +1032,13 @@ test('drinks are counted from when you were last sober: two, sober up, two more 
     const out = [];
     S.mins = 12 * 60;
     out.push(haveADrink()); S.mins += 30; out.push(haveADrink());
+    out.push(boozePercent());                                            // two drinks: half full, though half an hour went by between them (Steve)
     S.mins += 4 * 60;                                                    // it's all worn off
     out.push(boozeNow()); out.push(haveADrink()); S.mins += 30; out.push(haveADrink());
     S.day += 1; out.push(haveADrink());                                  // the next day
     return out;
   });
-  expect(counts).toEqual([1, 2, 0, 1, 2, 1]);
+  expect(counts).toEqual([1, 2, 50, 0, 1, 2, 1]);
   expect(errors).toEqual([]);
 });
 
@@ -1716,8 +1719,14 @@ test('the post office queue outside: it grows from 6am; in it before 9, you go i
   // after 9: straight in, the queue's inside, and you never get served
   await page.evaluate(() => { S.day += 1; });
   await arrive(11 * 60);
-  await goIn();
+  await tap(page, 'act:enter');
+  await page.waitForFunction(() => STILL && STILL.name === 'postoffice');   // Steve's painting of you at the back of the queue…
+  expect(await page.locator('.dlg').count()).toBe(0);                  // …before the message
+  expect(await dialogText(page)).toContain('Ten people');
+  await ok(page);
   expect(await page.evaluate(() => [S.inside, postFirst()])).toEqual([true, false]);
+  // no queue (in before 9): no painting
+  expect(await page.evaluate(() => { S.day += 1; S.po = { day: S.day, arrived: 8 * 60 }; S.mins = 9 * 60; S.inside = false; act('enter'); return STILL; })).toBe(null);
   expect(errors).toEqual([]);
 });
 
@@ -2703,7 +2712,10 @@ test('a torch off a shop shelf: batteries not included; with AAs from the shop i
   expect(await dialogText(page)).toContain('Pitch black');                 // no light yet (and the phone's torch is off)
   await ok(page);
   await page.evaluate(() => { S.bought.Batteries = { kind: 'box', n: 1 }; });
-  expect(await useOnShelf('Batteries')).toContain('the new torch');
+  await page.evaluate(() => { S.screen = 'stores'; render(); });
+  await page.evaluate(() => ACTIONS.storelook(storeList().findIndex(r => r[0] === 'Batteries')));
+  expect(await page.evaluate(() => [STILL && STILL.name, document.querySelectorAll('.dlg').length])).toEqual(['torch', 0]);   // the batteries go in: Steve's painting first, the message waits
+  expect(await dialogText(page)).toContain('the new torch');
   await ok(page);
   expect(await flag(page, 'torchLit')).toBe(true);
   await page.evaluate(() => { S.screen = 'garage'; render(); });
@@ -2720,6 +2732,7 @@ test('AA batteries from the shop also fix the old torch from the toolbox, and th
   await page.evaluate(() => { job('nut3', 'Find nut 3', null); lead('nut3', 'batteries', 'Batteries for the torch', 'you', 'sure', 'home'); S.inv.torch = true; S.bought = { Batteries: { kind: 'box', n: 1 } }; S.screen = 'stores'; render(); });
   const k = await page.evaluate(() => storeList().findIndex(r => r[0] === 'Batteries'));
   await tap(page, 'act:storelook:' + k);
+  expect(await page.evaluate(() => STILL && STILL.name)).toBe('torch');   // Steve's painting of the batteries going in
   expect(await dialogText(page)).toContain('old torch from the toolbox');
   await ok(page);
   expect(await page.evaluate(() => [S.flags.torchLit, leadOpen('batteries'), leadOpen('search')])).toEqual([true, false, true]);
@@ -4020,6 +4033,11 @@ test('the screw jar: once the stub is out you need a third screw; the jar on the
   // take the jar down: it spills; sweep up
   await page.evaluate(() => { show('stores'); ACTIONS.storelook(storeList().findIndex(i => i[0] === SCREW_JAR)); });
   await page.locator('.dlg button', { hasText: 'Take the jar down' }).click();
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, ANIM && ANIM.part, STILL])).toEqual(['jarspill', [0, 0.5], null]);   // the screws fly halfway…
+  await page.waitForFunction(() => STILL && STILL.name === 'screw');     // …Steve's painting of them going everywhere…
+  expect(await page.locator('.dlg').count()).toBe(0);
+  await page.waitForFunction(() => ANIM && ANIM.kind === 'jarspill' && ANIM.part[0] === 0.5);   // …then they land
+  expect(await page.evaluate(() => STILL)).toBe(null);
   expect(await dialogText(page)).toContain('bottom falls out');
   await ok(page);
   // they stay on the garage floor (away and back too) till you get the dustpan and brush from the corner
@@ -4854,12 +4872,32 @@ test('signs slope with their walls: MILL LANE and the OPEN sign drop one pixel f
   expect(errors).toEqual([]);
 });
 
-test('Auntie Jean thinks you are Harold, her late husband', async ({ page }) => {
+test('Auntie Jean thinks you are Harold, her late husband; her painting the first time you knock each visit', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 13 * 60; visit("Auntie Jean's"); DIALOG = null; talk("Auntie Jean's"); });
+  expect(await page.evaluate(() => [STILL && STILL.name, document.querySelectorAll('.dlg').length])).toEqual(['aunt', 0]);   // Steve's painting of her at the door, her words waiting
   expect(await dialogText(page)).toContain('Harold!');
   expect(await dialogText(page)).toContain('(Harold was her husband. He died in a freak gearbox sensor accident in 1982.)');
+  await ok(page);
+  expect(await page.evaluate(() => { talk("Auntie Jean's"); return STILL; })).toBe(null);   // knock again: just her words
+  await ok(page);
+  expect(await page.evaluate(() => { DIALOG = null; visit("Auntie Jean's"); DIALOG = null; talk("Auntie Jean's"); return STILL && STILL.name; })).toBe('aunt');   // the next visit: the painting again
+  await ok(page);
+  expect(await page.evaluate(() => { DIALOG = null; S.mins = 21 * 60; visit("Auntie Jean's"); DIALOG = null; talk("Auntie Jean's"); return STILL; })).toBe(null);   // at night: no painting (it's a sunny one)
+  expect(errors).toEqual([]);
+});
+
+test("Mum & Dad's: their painting the first time you knock each visit, by day only", async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.mins = 13 * 60; S.money = 100; visit("Mum & Dad's"); DIALOG = null; talk("Mum & Dad's"); });
+  expect(await page.evaluate(() => [STILL && STILL.name, document.querySelectorAll('.dlg').length])).toEqual(['mum', 0]);   // Steve's painting first, her words waiting
+  expect(await dialogText(page)).toContain('Come in, love');
+  await ok(page);
+  expect(await page.evaluate(() => { talk("Mum & Dad's"); return STILL; })).toBe(null);   // knock again: just her words
+  await ok(page);
+  expect(await page.evaluate(() => { DIALOG = null; S.mins = 21 * 60; visit("Mum & Dad's"); DIALOG = null; talk("Mum & Dad's"); return STILL; })).toBe(null);   // at night: no painting
   expect(errors).toEqual([]);
 });
 

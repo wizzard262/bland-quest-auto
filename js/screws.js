@@ -23,16 +23,17 @@ function shelfJar() {
 // You lift it down… and the bottom falls out. Then it's the dustpan
 function jarSpill() {
   show('garage');
-  moment('jarspill', 1600);
-  sfx('glass', 0.2); sfx('screws', 0.3);
-  stillAfter('snap');                                                  // (the comic-book flash of it going)
   S.flags.jarSpilt = true;                                             // (they're on the floor till you sweep them up)
   SWEEP.got = new Set();
-  ANIM.then = () => {
-    anger(10);
-    lead('screw3', 'dustpan', 'Sweep the screws up: the dustpan and brush, in the corner of the garage', 'you', 'sure', 'garage');
-    say('CRASH', 'The bottom falls out of the jar. Hundreds of screws, all over the garage floor. In every corner. Under everything.\n\nYou\'ll need the dustpan and brush.');
-  };
+  sfx('glass', 0.2); sfx('screws', 0.3);
+  // the screws fly halfway, it stops for Steve's painting of them going everywhere (stills/screw.webp), then they land (Steve)
+  momentWithStill('jarspill', 1600, 0.5, 'screw', { then: jarSpilt });
+}
+// Once the screws have landed: the anger, the dustpan on the list, and the message
+function jarSpilt() {
+  anger(10);                                                           // hundreds of screws: annoying
+  lead('screw3', 'dustpan', 'Sweep the screws up: the dustpan and brush, in the corner of the garage', 'you', 'sure', 'garage');
+  say('CRASH', 'The bottom falls out of the jar. Hundreds of screws, all over the garage floor. In every corner. Under everything.\n\nYou\'ll need the dustpan and brush.');
 }
 // What's standing on the garage floor: [x0, y0, x1, y1, how tall]
 function garageThings() {

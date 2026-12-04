@@ -461,10 +461,11 @@ function haveADrink() {
   const sober = boozeNow() <= 0;                                       // it's all worn off
   if (newDay || sober) S.drinks = { day: S.day, n: 0 };                // start counting again (Steve)
   S.drinks.n += 1;
-  boozeAdd(1);                                                         // and it goes on the BOOZE meter
+  boozeTo(S.drinks.n);                                                 // the BEER meter: a quarter for each drink, full at the fourth (Steve)
   return S.drinks.n;
 }
 // ---------- the BOOZE meter: each drink puts one on; one wears off an hour; a night's sleep clears it ----------
+//   While you're drinking, the meter shows exactly how many you've had (none wear off between rounds), so the fourth fills it (Steve)
 //   S.booze: { level (drinks' worth when last topped up), at (when, counted from the start of the game) }
 const BOOZE_WEARS = 60;                                                // minutes for one drink to wear off
 const BOOZE_FULL = PUB_LIMIT + 1;                                      // the meter's full: off your stool
@@ -479,6 +480,11 @@ function boozeAdd(n) {
   if (n > 0) BOOZE_UP = performance.now();                             // going up: the BEER bar shakes (art.js)
   const level = boozeNow() + n;
   S.booze = { level, at: nowAbs() };
+}
+// The meter at so many drinks' worth (a drink: how many you've had since you were last sober)
+function boozeTo(level) {
+  if (level > boozeNow()) BOOZE_UP = performance.now();               // going up: the BEER bar shakes (art.js)
+  S.booze = { level, at: nowAbs() };                                   // it wears off from now
 }
 // Sober again: slept it off
 function soberUp() { S.booze = null; S.drinks = null; }
@@ -1334,6 +1340,7 @@ function poTooLate() {
     S.flags.poNoted = true;
     note('fine', 'The Post Office queue never moves. Get there early, before it opens at 9', 'x');
   }
+  flashStill('postoffice');                                           // Steve's painting: you, chin on fist, at the back of the queue (stills/postoffice.webp); the message waits for it
   say('Post Office', 'The whole queue is in here already. Ten people. Nobody moves.\n\nYou\'ll have to get here earlier, before they open.');
 }
 // Talking at the counter (or on the doorstep)
@@ -1461,6 +1468,13 @@ function talk(name) {
   frustrated();                                                    // no help at all
   say(name, lines[i]);
 }
+// Family on the doorstep: Steve's painting, the first time you knock each visit, and only by day (the paintings are sunny: Steve)
+//   their words wait for it; S.flags.greeted is cleared each time you drive somewhere (visit, engine.js)
+function doorstepStill(still) {
+  const firstKnock = !S.flags.greeted;                               // not knocked yet this visit?
+  S.flags.greeted = true;                                            // (not again till next time)
+  if (firstKnock && !lightsOn()) flashStill(still);                  // by day: the painting (lightsOn: art.js)
+}
 // Auntie Jean: you're Harold, home at last
 const JEAN_LINES = [
   '"Harold! You\'re home! I\'ve kept your tea warm."',
@@ -1567,6 +1581,7 @@ const TALK = {
     say('Voltz Auto Electric', '"P0705? That\'s the gearbox, mate. Go next door to Tameside Transmissions."');
   },
   "Mum & Dad's"() {                                                   // Mum on the doorstep
+    doorstepStill('mum');                                               // Steve's painting: Dad under your bonnet, Mum at the door with her tea
     if (askMumForMoney('Mum')) return;                                  // skint: she slips you some
     S.flags.mumTalks = (S.flags.mumTalks || 0) + 1;
     const lines = ['"Come in, love! Have you eaten? You look thin."', '"Your dad\'s been looking forward to this all week."', '"Is Paul coming? He never comes."', '"Do you want a cup of tea? I\'ll put the kettle on."'];
@@ -1579,6 +1594,7 @@ const TALK = {
     noHelp('Paul', BROTHER_LINES[(S.flags.paulTalks - 1) % BROTHER_LINES.length]);
   },
   "Auntie Jean's"() {                                                   // she thinks you're her late husband (Steve)
+    doorstepStill('aunt');                                              // Steve's painting of her at the door, thrilled to see you
     S.flags.jeanTalks = (S.flags.jeanTalks || 0) + 1;
     const line = JEAN_LINES[(S.flags.jeanTalks - 1) % JEAN_LINES.length];
     noHelp('Auntie Jean', line + '\n\n(Harold was her husband. He died in a freak gearbox sensor accident in 1982.)');
@@ -1920,9 +1936,8 @@ const ACTIONS = {
     say('The torch', 'You click it on. Nothing. You shake it. Nothing. Flat batteries.');
   },
   batteries() {
-    pass(15); S.flags.torchLit = true; sfx('click');
-    closeLead('batteries', 'ok', 'Batteries from the kitchen drawer: the torch works');
-    lead('nut3', 'search', 'Search the garage floor (with the torch)', 'you', 'hopeful', 'garage');
+    pass(15);
+    torchWorks('Batteries from the kitchen drawer: the torch works');   // lit, its painting, and on the list (extras.js)
     say('The kitchen drawer', 'Takeaway menus, string, a key to nothing, three dead batteries… and two good ones. The torch works!');
   },
   hedge() {

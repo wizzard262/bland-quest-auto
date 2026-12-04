@@ -1154,9 +1154,11 @@ function boughtHammer() {
 // =====================================================================
 const boughtOne = name => !!(S.bought && S.bought[name]);
 // A torch that works: what made it work goes in the notebook if you were after batteries for the nut hunt
+//   (every way the batteries go in: the kitchen drawer's, or AAs from the shop, in the old torch or a new one)
 function torchWorks(how) {
   S.flags.torchLit = true;
   sfx('click');
+  flashStill('torch');                                                  // Steve's painting: the AA goes in, CLICK!, light (stills/torch.webp); the message waits for it
   if (!leadOpen('batteries')) return;
   closeLead('batteries', 'ok', how);
   lead('nut3', 'search', 'Search the garage floor (with the torch)', 'you', 'hopeful', 'garage');
