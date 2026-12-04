@@ -11,7 +11,7 @@ const GAME = pathToFileURL(path.resolve(__dirname, '..', 'index.html')).href;
 // skipOpening: stay in the MOT Test Centre, where the game starts
 async function start(page, errors, skipOpening) {
   page.on('pageerror', e => errors.push(e.message));
-  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; window.NO_COG_STILL = true; window.NO_DRESS_STILL = true; window.NO_MOT_STILL = true; window.NO_PC_WIFE = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help, or the first-time paintings (in the car, her blue dress, the MOT, her at the computer) (a test turns them on)
+  await page.addInitScript(() => { window.NO_PUNCTURES = true; window.NO_CARD_BLOCKS = true; window.NO_CALLS = true; window.NO_SUNBATHING = true; window.NO_MOANS = true; window.NO_PAPERBOY = true; window.NO_WIFE_HELP = true; window.NO_COG_STILL = true; window.NO_DRESS_STILL = true; window.NO_MOT_STILL = true; window.NO_PC_WIFE = true; window.NO_CLAMP_STILL = true; });   // no random punctures, blocked cards, phone calls, the paperboy, the wife out sunbathing or coming to help, or the first-time paintings (in the car, her blue dress, the MOT, her at the computer) (a test turns them on)
   await page.goto(GAME);
   await page.evaluate(() => { localStorage.clear(); });
   await page.reload();
@@ -3620,6 +3620,20 @@ test('the clamp sits on the front wheel: a yellow plate, an arm over the tyre an
   await page.evaluate(() => { S.fine = { day: 1, clamped: true, paid: false }; show('home'); });
   expect(await countColour(page, yellow)).toBeGreaterThan(before + 10);   // the clamp's there
   expect(await page.evaluate(() => [CLAMP_WHEEL, [HOME_CAR[0] + 24, HOME_CAR[1] + 0.8 * 46, 4]])).toEqual([[126, 126.8, 4], [126, 126.8, 4]].map(w => w.map(v => expect.closeTo(v, 5))));   // on the car's front wheel, where it's parked now
+  expect(errors).toEqual([]);
+});
+
+test("the first time you see the car clamped out the front: Steve's painting; never again", async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { window.NO_CLAMP_STILL = false; S.fine = null; show('room'); show('home'); });   // (the other tests turn it off)
+  expect(await page.evaluate(() => STILL)).toBe(null);                     // not clamped: nothing
+  await page.evaluate(() => { S.fine = { day: 1, clamped: true, paid: false }; show('room'); });
+  expect(await page.evaluate(() => STILL)).toBe(null);                     // in the house: you can't see it
+  await page.evaluate(() => show('home'));
+  expect(await page.evaluate(() => STILL && STILL.name)).toBe('clamp');    // out the front: the painting
+  await idle(page);
+  expect(await page.evaluate(() => { show('room'); show('home'); return STILL; })).toBe(null);   // only the once
   expect(errors).toEqual([]);
 });
 

@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v143';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v144';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -323,6 +323,7 @@ function show(screen) {
   if (SCREEN_ENTER[screen]) SCREEN_ENTER[screen]();
   render();
   firstTimeInTheCar(from, screen);                                // the first time back in the car after the MOT, and the first time in the seat in the garage: his painting
+  firstSightOfClamp(screen);                                      // out the front and the car's clamped, the first time: his painting (police.js)
   if (droppedOff && S.fine && S.fine.unclamp) clampComesOff('');    // the fine's paid: the clamp's coming off (police.js)
   tellWifeNow();                                                  // come in soaked from the walk home: she has something to say (road.js)
 }
@@ -603,7 +604,7 @@ function stillAfter(name, mirror = false) {
   };
 }
 // The stills Steve painted (a .webp each); any others are drawn (a .svg each)
-const PAINTED_STILLS = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'breath', 'breathpass', 'tea', 'click', 'bedtime', 'garagecall', 'cog', 'victory', 'abs', 'dress', 'mot', 'computer', 'nut', 'screw', 'torch', 'postoffice', 'aunt', 'mum', 'bro', 'park'];
+const PAINTED_STILLS = ['splash', 'asleep', 'kick', 'pubfloor', 'sick', 'sunbathe', 'snap', 'breath', 'breathpass', 'tea', 'click', 'bedtime', 'garagecall', 'cog', 'victory', 'abs', 'dress', 'mot', 'computer', 'nut', 'screw', 'torch', 'postoffice', 'aunt', 'mum', 'bro', 'park', 'clamp'];
 // The paintings shown whole, with dark either side, not cropped to fill the screen: the ones that stand up, and the sick one (Steve's crop: 16:9 would cut the pub sign or his boots)
 const WHOLE_STILLS = ['bedtime', 'garagecall', 'sick', 'dress', 'computer'];
 // A still's picture file

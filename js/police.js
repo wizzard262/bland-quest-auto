@@ -120,6 +120,15 @@ function clampOn(shake) {
   const lock = at(5, 0, 0);
   rect(lock[0] - 1, lock[1] - 1, 2, 3, C.ink);                          // the lock
 }
+// The first time you see your car clamped on the drive: Steve's painting of you, hand in your hair, at the clamp and the notice (stills/clamp.webp)
+function firstSightOfClamp(screen) {
+  if (window.NO_CLAMP_STILL) return;                                    // (the tests turn it off, so they aren't held up by it)
+  if (screen !== 'home' || !carClamped()) return;                       // only out the front, with the clamp on
+  if (S.flags.clampStill) return;                                       // only the once
+  S.flags.clampStill = true;
+  stillAfter('clamp');                                                  // flashed up (after whatever's playing, if anything)
+  render();
+}
 // The note, tucked under the wiper
 function clampNote() {
   const n = P(HOME_CAR[0] + 15, HOME_CAR[1] + 34, 16);                  // on the windscreen
