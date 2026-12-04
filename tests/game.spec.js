@@ -3542,8 +3542,11 @@ test('the fine comes in the post; unpaid, a reminder (£450), then in two days t
   await ok(page);
   // home in her car: a man's taking the clamp off
   await page.evaluate(() => { S.inside = false; S.screen = 'city'; render(); goTo('home'); });
-  expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('unclamp');
+  expect(await page.evaluate(() => [ANIM && ANIM.kind, ANIM && ANIM.part])).toEqual(['unclamp', [0, 0.5]]);   // he gets halfway…
   expect(await page.evaluate(() => typeof towTruck === 'function' && TOW_AT[1] > 140)).toBe(true);   // his tow truck, out in the road
+  await page.waitForFunction(() => STILL && STILL.name === 'park');      // …Steve's painting of it…
+  expect(await page.locator('.dlg').count()).toBe(0);
+  await page.waitForFunction(() => ANIM && ANIM.kind === 'unclamp' && ANIM.part[0] === 0.5);   // …then he finishes
   expect(await dialogText(page)).toContain('taking the clamp off');
   await ok(page);
   expect(await page.evaluate(() => [carClamped(), inWifesCar(), S.fine.unclamp, S.money])).toEqual([false, false, false, money - 550]);

@@ -268,9 +268,9 @@ function droppedHome() { clampComesOff(`The taxi drops you home. £${TAXI_FARE}.
 // Home again: if the fine's paid, a man's taking the clamp off. words: how you got home ('' says nothing if there's nothing to see)
 function clampComesOff(words) {
   if (S.fine && S.fine.unclamp) {
-    moment('unclamp', 2600);
     sfx('ratchet', 0.4); sfx('clink', 1.8);
-    ANIM.then = () => { S.fine.unclamp = false; };
+    // halfway through him taking it off, it stops for Steve's painting of it (stills/park.webp), then he finishes (Steve)
+    momentWithStill('unclamp', 2600, 0.5, 'park', { then: () => { S.fine.unclamp = false; } });
     return say('Home', `${words ? words + '\n\n' : ''}A man in a hi-vis vest is taking the clamp off. "All yours, mate." He leaves the note.`);
   }
   if (words) say('Home', words);
