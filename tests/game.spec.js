@@ -4901,6 +4901,19 @@ test("Mum & Dad's: their painting the first time you knock each visit, by day on
   expect(errors).toEqual([]);
 });
 
+test("Paul's: his painting the first time you knock each visit, by day only", async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.mins = 13 * 60; S.money = 100; visit("Paul's"); DIALOG = null; talk("Paul's"); });
+  expect(await page.evaluate(() => [STILL && STILL.name, document.querySelectorAll('.dlg').length])).toEqual(['bro', 0]);   // Steve's painting first, his words waiting
+  expect(await dialogText(page)).toContain('Paul');
+  await ok(page);
+  expect(await page.evaluate(() => { talk("Paul's"); return STILL; })).toBe(null);   // knock again: just his words
+  await ok(page);
+  expect(await page.evaluate(() => { DIALOG = null; S.mins = 21 * 60; visit("Paul's"); DIALOG = null; talk("Paul's"); return STILL; })).toBe(null);   // at night: no painting
+  expect(errors).toEqual([]);
+});
+
 // ---------- the café ----------
 test('the café: people at tables with cups; the menu board close up lists about thirty coffees; buying a coffee is ten questions, then its very long name', async ({ page }) => {
   const errors = [];

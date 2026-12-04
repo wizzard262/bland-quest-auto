@@ -1589,6 +1589,7 @@ const TALK = {
     say('Mum', lines[(S.flags.mumTalks - 1) % lines.length]);
   },
   "Paul's"() {                                                          // your brother, at home
+    doorstepStill('bro');                                               // Steve's painting: Paul at his door, a big handshake
     if (askPaulForMoney('Paul')) return;                                // skint, or your card's blocked: twenty quid, once
     S.flags.paulTalks = (S.flags.paulTalks || 0) + 1;
     noHelp('Paul', BROTHER_LINES[(S.flags.paulTalks - 1) % BROTHER_LINES.length]);
