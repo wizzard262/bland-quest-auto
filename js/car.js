@@ -402,7 +402,7 @@ SCREENS.dash = {
     }
     const on = S.key >= 2 && carPowered();                           // no power (a battery lead off): nothing lights
     const check = on && !S.flags.running;                            // key at II: every bulb lights to show it works; running: they go out
-    warnLight(...DASH.gear, 'gear', C.red, on && !S.flags.fitted);   // …except the red one
+    warnLight(...DASH.gear, 'gear', C.red, on && !S.flags.fitted && !S.flags.codesGone);   // …except the red one (off while the codes are cleared, till you start it)
     warnLight(...DASH.engine, 'engine', C.warm, check);
     warnLight(...DASH.battery, 'battery', C.red, check); warnLight(...DASH.oil, 'oil', C.red, check);
     warnLight(...DASH.abs, 'warn', C.red, false);                      // the warning triangle, unlit (it blinks: dashWarning)
@@ -442,7 +442,7 @@ SCREENS.dash = {
       for (const [x, y] of [[8, 216], [30, 216], [8, 234], [30, 234]]) rbox(x, y, 18, 12, 3, hex('#3a3a3a'));
       pipe(56, 226, 76, 236, 8, C.ink);                                                     // its thick lead, into the port
       spot('Code reader: unplug it', [2, 160, 54, 96], 'act:unplug');
-      LABELS.push(`<div class="scr" style="left:${8 / W * 100}%;top:${169 / H * 100}%;width:${42 / W * 100}%;height:${38 / H * 100}%">${S.key >= 2 && carPowered() ? '2 codes found<br><b>P0705</b> Trans. range sensor circ. malf.<br><b>P0706</b> Range/perf.' : 'NO POWER'}</div>`);
+      LABELS.push(`<div class="scr" style="left:${8 / W * 100}%;top:${169 / H * 100}%;width:${42 / W * 100}%;height:${38 / H * 100}%">${!(S.key >= 2 && carPowered()) ? 'NO POWER' : S.flags.codesGone ? 'No codes found' : '2 codes found<br><b>P0705</b> Trans. range sensor circ. malf.<br><b>P0706</b> Range/perf.'}</div>`);
     }
     if (S.key >= 1 && carPowered()) LABELS.push(`<div class="scr radio" style="left:${321 / W * 100}%;top:${121 / H * 100}%;width:${78 / W * 100}%;height:${28 / H * 100}%">${radioScreenHtml()}</div>`);
     // what you can tap
@@ -464,12 +464,12 @@ SCREENS.dash = {
     tip("Driver's seat", S.flags.running ? 'Engine running.' : ['Key at 0: off. Tap the key to turn it.', 'Key at I: radio on.', 'Key at II: dash lights on. Tap again to start.', ''][S.key], 1, 8);
     hud();
   },
-  animate() { dashWarning(); },                                     // the red warning triangle, blinking and beeping (once it's on)
+  // (its moving things, the street and the warning triangle, are SCREENS.dash.animate in life.js)
   actions() {
     const a = [];
     if (!S.flags.readerIn && ownedPlugs().length) a.push({ label: 'Try a reader in the port', act: 'port' });   // got a reader: try its plug
     if (S.flags.readerIn) a.push({ label: 'Unplug the code reader', act: 'unplug' });   // out of the port, back on the shelf
-    if (S.flags.codes) a.push({ label: 'Clear the codes', act: 'clear' });
+    if (S.flags.codes && !S.flags.codesGone) a.push({ label: 'Clear the codes', act: 'clear' });   // cleared: nothing to clear till they come back
     return a;
   }
 };

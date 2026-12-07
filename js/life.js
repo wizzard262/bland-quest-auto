@@ -472,6 +472,7 @@ SCREENS.dash.animate = function (t) {
     nightShade(V.x0, V.y0, V.x1, V.y1, d);
     lampGlow(300, 64, 12, d); lampGlow(300, 96, 30, d * 0.5);
   }
+  dashWarning();                                                     // the red warning triangle, blinking and beeping once it's on (car.js; Steve, v146: this animate replaced car.js's own, so it never showed)
   if (!S.flags.running) return;
   dialNeedle(DASH.rpm, 3.05 + Math.sin(t * 23) * 0.03 + Math.sin(t * 5) * 0.02);                    // engine ticking over: the rev needle trembles
 };

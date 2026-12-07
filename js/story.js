@@ -182,6 +182,7 @@ function sensorFound(who, how) {
   return true;
 }
 function readCodes(how) {
+  if (S.flags.codes && S.flags.codesGone) return say('The codes', 'No codes. You cleared them. They\'ll be back the moment you start it.');   // (Steve, v146)
   if (S.flags.codes) return say('The codes', 'Same two codes as before:\n\nP0705 Transmission range sensor circuit malfunction\nP0706 Range / performance');
   S.flags.codes = true;
   finishJob('codes', 'Codes: P0705 and P0706 (' + how + ')');
@@ -2113,13 +2114,16 @@ const ACTIONS = {
     if (S.key === 3) {
       S.key = 2;
       S.flags.running = true;
+      const wereGone = !!S.flags.codesGone;                              // you'd cleared them: starting it brings them back (Steve, v146)
+      S.flags.codesGone = false;
       moment('start', 1800); sfx('start');
       if (S.flags.fitted) {                                              // the red light goes off: the end of branch 1 plays out (Steve)
         sfx('fanfare', 0.9);
         endingStarts();                                                  // the light's off from now: 3 seconds of it, then YESSS!
         return render();
       }
-      return say('Start it', S.flags.codesCleared ? 'It starts. The red light stays off… for two seconds. Then it comes back on.' : 'It starts. The red light stays on.');
+      if (wereGone) anger(5);                                            // so close
+      return say('Start it', wereGone ? 'It starts. The red light stays off… for two seconds. Then it comes back on.\n\nThe codes are back too.' : 'It starts. The red light stays on.');
     }
     render();
   },
@@ -2135,12 +2139,12 @@ const ACTIONS = {
     readCodes('own reader');
   },
   clear() {
-    if (!S.flags.codes) return;
+    if (!S.flags.codes || S.flags.codesGone) return;
     pass(5);
     S.flags.codesCleared = true;
-    anger(5);
+    S.flags.codesGone = true;                                            // no codes and no red light, till you start the car again (Steve, v146)
     moment('clear', 1500); sfx('beep');
-    say('Clear the codes', 'The red light goes out. Then you start the car, and it comes back on.');
+    say('Clear the codes', '"Codes cleared." The reader says no codes, and the red light goes out.\n\nYou sit there looking at it. Off. Actually off.');
   },
   // ----- under the car: the gearbox -----
   bolt1() {

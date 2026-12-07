@@ -1811,7 +1811,49 @@ function bustTicket(yf, x0, x1, z0, z1) {
 const FISH = { nut: [300, 92], tip: [240, 250], won: false };
 const FISH_BASE = [240, 300];                                   // where your hand holds the stick (off the bottom of the picture)
 const FISH_BOX = [44, 70, 436, 236];                            // the gap under the chest: left, back, right, front (out)
-function fishStart() { FISH.nut = [300, 92]; FISH.tip = [240, 250]; FISH.won = false; }
+function fishStart() { FISH.nut = [300, 92]; FISH.tip = [240, 250]; FISH.won = false; FISH.spider = { x: 130, y: 150, ran: null, a: 0 }; }
+// The spider under the chest (Steve, v146): it sits there, seen from above; touch it with the stick and it runs off into the dark
+const SPIDER_TOUCH = 14;                                        // how close the tip has to come to touch it
+const SPIDER_RUN_MS = 1400;                                     // how long it takes to run off
+function spiderTouched(x, y) {
+  const sp = FISH.spider;
+  if (!sp || sp.ran) return;                                    // gone already
+  if (Math.hypot(sp.x - x, sp.y - y) > SPIDER_TOUCH) return;    // not touching it
+  sp.ran = performance.now();                                   // off it goes…
+  sp.a = Math.atan2(sp.y - y, sp.x - x);                        // …away from the stick
+  sfx('plink');
+}
+// Where the spider is now, and how far through its run (null: it's gone)
+function spiderNow() {
+  const sp = FISH.spider;
+  if (!sp) return null;
+  if (!sp.ran) return { x: sp.x, y: sp.y, a: -Math.PI / 2, phase: 0 };   // sitting still, facing the back
+  const q = (performance.now() - sp.ran) / SPIDER_RUN_MS;                // how far through its run
+  if (q >= 1) return null;                                               // out of sight
+  const d = ease(q) * 260;                                               // quick off the mark
+  return { x: sp.x + Math.cos(sp.a) * d, y: sp.y + Math.sin(sp.a) * d, a: sp.a, phase: q * 60 };
+}
+// A spider seen from above, facing angle a, at x, y; phase: its legs scuttling
+function spiderTop(x, y, a, phase) {
+  const col = hex('#4a3828'), dark = hex('#2a1e14');
+  const fx = Math.cos(a), fy = Math.sin(a);                     // forwards
+  const sx = -fy, sy = fx;                                      // to its right
+  const at = (f, s) => [x + fx * f + sx * s, y + fy * f + sy * s];   // a point f ahead and s to the side of its middle
+  for (const side of [-1, 1]) {
+    for (let n = 0; n < 4; n++) {                               // four legs a side, the front pair reaching forwards
+      const swing = Math.sin(phase + n * 1.7 + (side > 0 ? 1.4 : 0)) * 2;   // each leg out of step
+      const hip = at(2 - n * 1.3, side * 2);
+      const knee = at(5 - n * 3.2 + swing, side * 7);
+      const foot = at(8 - n * 5.5 + swing, side * 10);
+      line(hip[0], hip[1], knee[0], knee[1], dark);
+      line(knee[0], knee[1], foot[0], foot[1], dark);
+    }
+  }
+  const back = at(-5, 0), head = at(3, 0);
+  disc(Math.round(back[0]), Math.round(back[1]), 4, col);     // its fat abdomen
+  disc(Math.round(head[0]), Math.round(head[1]), 2, col);     // its head
+  px(Math.round(back[0]), Math.round(back[1]) - 1, hex('#8a7058'));   // a shine on its back
+}
 // The pointer moved to x, y (picture pixels): move the stick's tip there; the tip pushes the nut out of its way
 function fishMove(x, y) {
   if (FISH.won) return;
@@ -1821,6 +1863,7 @@ function fishMove(x, y) {
   for (let k = 1; k <= steps; k++) {                            // move in small steps, so a fast flick can't jump through the nut
     const px0 = FISH.tip[0] + (tx - FISH.tip[0]) * k / steps, py0 = FISH.tip[1] + (ty - FISH.tip[1]) * k / steps;
     pushNut(px0, py0, 12);                                      // the tip pushes the nut
+    spiderTouched(px0, py0);                                    // poke the spider and it runs
   }
   FISH.tip = [tx, ty];
   const [nl, nb, nr] = FISH_BOX;
@@ -2011,6 +2054,8 @@ SCREENS.fish = {
     hud();
   },
   animate() {
+    const sp = spiderNow();                                                            // the spider, if it's still here
+    if (sp) spiderTop(sp.x, sp.y, sp.a, sp.phase);                                     // under the stick
     pipe(FISH_BASE[0], FISH_BASE[1], FISH.tip[0], FISH.tip[1], 5, hex('#7a5634'));      // the stick
     disc(FISH.tip[0], FISH.tip[1], 3, hex('#5a3c20'));
     nutAt(FISH.nut[0], FISH.nut[1], 8, 0.4, C.steel);

@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v145';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v146';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -633,6 +633,22 @@ function stillSrc(name) {
   const ext = painted ? 'webp' : 'svg';                            // its kind of file
   return `stills/${name}.${ext}`;
 }
+// Fetch Steve's paintings in the background, one after another, once the page has loaded (Steve, v146): on the live site a
+// painting fetched only as it flashes up could still be on its way when its 1.8 seconds are over, and you'd never see it
+const STILLS_LOADED = [];                                         // the pictures, kept so the browser holds on to them
+function preloadStills() {
+  const names = PAINTED_STILLS.slice();                           // every painting
+  const next = () => {
+    const name = names.shift();                                   // the next one…
+    if (!name) return;                                            // (all done)
+    const pic = new Image();
+    pic.onload = pic.onerror = next;                              // …then the one after it
+    pic.src = stillSrc(name);
+    STILLS_LOADED.push(pic);
+  };
+  next();
+}
+window.addEventListener('load', preloadStills);
 // The still's HTML (flipped when the scene is mirrored, but never a painting: its writing would read backwards)
 function stillHtml() {
   const painted = PAINTED_STILLS.includes(STILL.name);             // one of Steve's paintings?

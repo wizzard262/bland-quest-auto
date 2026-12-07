@@ -5260,3 +5260,65 @@ test('everyone who talks makes the speech noise: the tester, the first time too;
   await expect.poll(() => page.evaluate(() => HEARD.length), { timeout: 15000 }).toBe(1);
   expect(errors).toEqual([]);
 });
+
+test('clearing the codes takes them and the red light away until you start the car again (Steve, v146)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => {
+    S.flags.codes = true; S.flags.readerIn = true; S.key = 2;            // the reader's in and has read the two codes
+    window.GEAR_LIT = null;                                              // spy on the red gear light
+    const real = warnLight;
+    window.warnLight = (x, y, kind, col, on) => { if (kind === 'gear') window.GEAR_LIT = on; return real(x, y, kind, col, on); };
+    S.screen = 'dash'; render();
+  });
+  expect(await page.evaluate(() => window.GEAR_LIT)).toBe(true);            // the red light's on
+  await expect(page.locator('.scr:not(.radio)')).toContainText('P0705');
+  await act(page, 'Clear the codes');
+  expect(await dialogText(page)).toContain('Codes cleared');
+  await ok(page);
+  expect(await page.evaluate(() => { render(); return window.GEAR_LIT; })).toBe(false);   // off…
+  await expect(page.locator('.scr:not(.radio)')).toHaveText('No codes found');         // …the reader shows none…
+  await expect(page.locator('.acts button', { hasText: 'Clear the codes' })).toHaveCount(0);   // …and there's nothing to clear
+  await page.evaluate(() => { readCodes('again'); });
+  expect(await dialogText(page)).toContain('No codes');
+  await ok(page);
+  await page.evaluate(() => { ACTIONS.key('2'); DIALOG = null; render(); });   // the key back and forth without starting it: still gone
+  expect(await page.evaluate(() => window.GEAR_LIT)).toBe(false);
+  await page.evaluate(() => { ACTIONS.key('3'); });                       // start it: they come back
+  expect(await dialogText(page)).toContain('comes back on');
+  await ok(page);
+  expect(await page.evaluate(() => { render(); return [S.flags.codesGone, window.GEAR_LIT]; })).toEqual([false, true]);
+  await expect(page.locator('.scr:not(.radio)')).toContainText('P0705');
+  await expect(page.locator('.acts button', { hasText: 'Clear the codes' })).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test('under the tool chest a spider sits there, seen from above; touch it with the stick and it runs off (Steve, v146)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { fishStart(); show('fish'); });
+  expect(await page.evaluate(() => spiderNow() && spiderNow().phase)).toBe(0);   // sitting still
+  const box = await page.locator('#stage canvas').boundingBox();
+  const at = (x, y) => page.mouse.move(box.x + x / 480 * box.width, box.y + y / 270 * box.height, { steps: 12 });
+  await at(200, 240);                                                      // the stick, well clear of it
+  expect(await page.evaluate(() => FISH.spider.ran)).toBe(null);
+  await at(130, 150);                                                      // poke it
+  expect(await page.evaluate(() => FISH.spider.ran !== null)).toBe(true);  // off it goes
+  await page.waitForFunction(() => spiderNow() === null, null, { timeout: 4000 });   // and it's gone
+  expect(await page.evaluate(() => [FISH.won, S.screen])).toEqual([false, 'fish']);   // the nut's still to hook out
+  expect(errors).toEqual([]);
+});
+
+test('the red warning triangle lights up on the dash once the car is fixed and running (Steve, v146)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => {
+    window.WARN_LIT = false;                                             // spy on the triangle
+    const real = warnLight;
+    window.warnLight = (x, y, kind, col, on) => { if (kind === 'warn' && on) window.WARN_LIT = true; return real(x, y, kind, col, on); };
+    S.flags.fitted = true; S.flags.running = true; S.key = 2;            // the new sensor's in and it's running
+    S.screen = 'dash'; render();
+  });
+  await page.waitForFunction(() => window.WARN_LIT, null, { timeout: 3000 });   // the animation draws it lit
+  expect(errors).toEqual([]);
+});
