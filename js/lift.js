@@ -110,6 +110,8 @@ function herOnTheRoadside() {
   const drivingOff = ANIM && ANIM.kind === 'liftoff';                  // (the moment draws them)
   if (!strandedLift() || drivingOff) return;
   isoCar(HER_CAR_AT[0], HER_CAR_AT[1], 1, WIFE_CAR, { alongX: true, shape: 'city' });   // hers, parked behind yours
+  const herL = CAR_SHAPES.city.L;                                      // how long her car is
+  if (!S.road.fitted && !S.road.spareOn) spot("Wife's car: into town", isoArea(HER_CAR_AT[0], HER_CAR_AT[1], HER_CAR_AT[0] + herL, HER_CAR_AT[1] + 24, 0, 20), 'act:roadtown');   // tap it: off into town (no buttons: Steve, v145)
   if (!S.road.watching) return;
   wife(WATCH_AT[0], WATCH_AT[1], outfit(), { facing: 'front', hip: true });
   spot('Talk to the wife', isoArea(WATCH_AT[0] - 4, WATCH_AT[1] - 4, WATCH_AT[0] + 4, WATCH_AT[1] + 4, 0, 40), 'act:wifewatch');

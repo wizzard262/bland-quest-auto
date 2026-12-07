@@ -116,7 +116,7 @@ function batteryLeads() {
   }
 }
 // A headlight seen from above, under the bonnet: whole (yellow), or smashed (dull, cracked, a bit missing). Tap it
-const BONNET_LAMP = { left: [32, 222], right: [376, 222] };          // where each sits: the left one on your left, the same as when you kicked it (Steve)
+const BONNET_LAMP = { left: [376, 222], right: [32, 222] };          // where each sits: looking down into the bonnet from the front, the car's left one is on your right (Steve, v145)
 function bonnetLamp(side) {
   const [x, y] = BONNET_LAMP[side], smashed = kickedLamps()[side];
   rbox(x, y, 72, 20, 5, C.ink);                                        // its housing
@@ -138,7 +138,7 @@ SCREENS.bonnet = {
     rbox(18, 50, 444, 214, 10, C.car); grime(48, 56, 384, 190, hex('#26241f'), 0.25, 33);
     rect(48, 56, 384, 6, hex('#1a1a1a'));
     rect(110, 226, 260, 16, hex('#3a3c40')); for (let x = 112; x < 368; x += 3) rect(x, 228, 1, 12, hex('#55585c'));   // the radiator, between the headlights
-    for (const side of ['left', 'right']) bonnetLamp(side);           // both headlights, from above (left on the left, as you kicked them)
+    for (const side of ['left', 'right']) bonnetLamp(side);           // both headlights, from above (the car's left on your right)
     rbox(18, 244, 444, 20, 6, C.car); rect(200, 250, 80, 6, C.ink); disc(240, 253, 4, C.steel);
     rbox(62, 70, 98, 80, 8, C.ink); grime(66, 74, 90, 72, hex('#2a2a2a'), 0.2, 34);
     for (const [x, y] of [[62, 90], [62, 130], [158, 90], [158, 130]]) rect(x - 2, y, 5, 8, C.steel2);
@@ -256,7 +256,8 @@ SCREENS.fuseZoom = {
     hud();
   },
   actions() {
-    const a = [{ label: 'Check every fuse', act: 'fuses' }];
+    const a = [];
+    if (!S.flags.meterOK) a.push({ label: 'Check every fuse', act: 'fuses' });   // with a working multimeter you test them with it, one by one (Steve, v145)
     if (S.flags.meterOK) a.push(meterOut() ? { label: 'Put the multimeter away', act: 'meterout:0' } : { label: 'Get the multimeter out', act: 'meterout:1' });
     return a;
   }
@@ -588,8 +589,8 @@ const PLUGS = [
   ['reader-cheap', 'Zamanon reader', 240],
   ['reader-good', 'The used reader from Thee Bay', 370]
 ];
-// The readers you own just now
-const ownedPlugs = () => PLUGS.filter(([id]) => S.inv[id]);
+// The readers you own just now (one that's been tried and didn't fit is in the parts box for good: Steve, v145)
+const ownedPlugs = () => PLUGS.filter(([id]) => S.inv[id] && !S.flags['tried-' + id]);
 const PLUG_IN = 'reader-good';                                      // the one that fits, and stays in the port once it's in (S.flags.readerIn)
 // The plug being tried in the port, while its moment plays: { id, x, fits }
 let PLUG_TRY = null;

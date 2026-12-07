@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v144';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v145';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -278,6 +278,8 @@ function goTo(target) {
   if (S.road && !S.road.walked && S.screen === 'city' && target === 'home') return show('roadside');   // stranded, and somehow in town: back to the car on Mill Lane
   const stuck = strandedReason(target);                               // your car's on a flat on Mill Lane
   if (stuck) return say('Your car', stuck);
+  const noCar = noCarReason(target);                                  // a lead to a place in town, and no car to get there in
+  if (noCar) return say('Your car', 'Get the car first. ' + noCar);
   if (S.flags.carAt && CAR_SCREENS.includes(target)) return say('Your car', `Your car's still outside ${S.flags.carAt}.`);   // left at the pub (police.js)
   if (S.flags.drunkHome && target === 'city') return say('The bus', 'You\'d never make it up the step. Best go in and sleep it off.');   // just home from the pub, drunk
   if (S.flags.carAt && target === 'city' && S.screen !== 'city' && !S.flags.taxi) return busToCar();   // into town on the bus, to fetch it
@@ -295,6 +297,24 @@ function goTo(target) {
   if (target === 'city' && S.screen !== 'city' && isDrunk() && !inWifesCar()) return noKeys();   // too drunk to drive: she's hidden the keys
   if (target === 'city' && S.screen === 'place' && !S.inside && placeStyle(S.place) === 'pub' && boozeNow() > 0 && !inWifesCar()) return drunkAtCar();   // had a drink: a taxi, or try to drive (story.js)   // had a drink or three: get the key in the door first
   show(target);
+}
+// Going straight to a place in town (a lead in the notebook) from home needs a car to get there in (Steve, v145).
+// Returns why you can't, or null to go. Already out in her car, or in town in yours: off you go
+function noCarReason(target) {
+  if (!target.startsWith('place:')) return null;                     // only trips to a place in town
+  const from = whereFrom();                                          // the screen under the notebook or phone
+  if (from === 'city' || from === 'place') return null;              // already in town: you've got whatever you came in
+  if (withWife() || S.flags.taxi) return null;                       // she's driving you about, or you're in the taxi
+  if (S.road) return `Yours is on a flat on ${ROADSIDE}. Go out the front: the wife will drive you.`;   // stuck on Mill Lane (road.js)
+  if (S.flags.carAt) return `Yours is still outside ${S.flags.carAt}.`;   // left at the pub (police.js)
+  if (carClamped()) return 'Yours is clamped on the drive.';         // the clamp (police.js)
+  if (!carPowered()) return 'Yours won\'t start: a battery lead is still off.';   // no power (car.js)
+  return null;                                                       // the car's fine: drive there
+}
+// The screen you're really on: the one under the notebook or the phone, if one's open
+function whereFrom() {
+  if (S.screen !== 'notebook' && S.screen !== 'phone') return S.screen;   // nothing open over it
+  return [...(S.history || [])].reverse().find(k => k !== 'phone' && k !== 'notebook') || 'home';   // what's under it
 }
 // The garage's roller door rattles up, then you're inside
 let GARAGE_OPENING = null;                                         // when the garage door started going up (performance.now())

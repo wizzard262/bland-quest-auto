@@ -2251,13 +2251,13 @@ test('check every fuse: F23 looks fine but you need the multimeter; its 23A batt
   expect(await dialogText(page)).toContain('It works');
   await ok(page);
   expect(await page.evaluate(() => { S.flags.meterOut = true; const there = storeList().some(r => r[0] === METER_NAME); S.flags.meterOut = false; return there; })).toBe(false);   // not while it's out on the fuse box
-  // now every fuse: a beep each, all fine except F17
+  // now every fuse: no Check every fuse button with a working meter (Steve, v145); get it out and test them one by one, all fine except F17
   await page.evaluate(() => { S.screen = 'fuseZoom'; render(); });
-  await act(page, 'Check every fuse');
-  expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('fusetest');
-  expect(await dialogText(page)).toContain('F17');
-  await ok(page);
-  expect(await page.evaluate(() => [S.flags.fusesTested, leadOpen('fuses'), leadOpen('testfuses')])).toEqual([true, false, false]);
+  await expect(page.locator('.acts button', { hasText: 'Check every fuse' })).toHaveCount(0);
+  await act(page, 'Get the multimeter out');
+  for (let n = 1; n <= 30; n++) if (![27, 28].includes(n)) await page.evaluate(k => { act('testfuse:' + k); DIALOG = null; }, n);
+  expect(await page.evaluate(() => JSON.stringify(findJob('meaning').notes))).toContain('F17');
+  expect(await page.evaluate(() => [S.flags.fusesTested, leadOpen('fuses')])).toEqual([true, false]);
   expect(errors).toEqual([]);
 });
 
@@ -2437,6 +2437,8 @@ test('a puncture only happens once, and never with the chance at 0', async ({ pa
   expect(await page.evaluate(() => punctureOnTheWayHome())).toBe(false);   // had one already
   await page.evaluate(() => { S.flags.punctured = false; S.mins = 20 * 60; });
   expect(await page.evaluate(() => punctureOnTheWayHome())).toBe(false);   // not at night
+  await page.evaluate(() => { S.mins = 15 * 60; });
+  expect(await page.evaluate(() => punctureOnTheWayHome())).toBe(false);   // not from 3 in the afternoon: home in time to find her in the garden (Steve, v145)
   expect(errors).toEqual([]);
 });
 
@@ -4312,6 +4314,148 @@ test("leaving a place for the town map (however you got there), the map is centr
   expect(errors).toEqual([]);
 });
 
+test("no car: a lead to Gaz's in the notebook says Get the car first, and doesn't take you there in her car (Steve, v145)", async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  // your car on a flat on Mill Lane, you've walked home and told her; Gaz's reader is a lead
+  await page.evaluate(() => {
+    job('tyre', 'Sort out the flat tyre', null); S.road = { spare: true, walked: true }; S.flags.punctured = true;
+    job('codes', 'Read the fault codes', null); lead('codes', 'gaz-reader', "Borrow Gaz's code reader", 'Gaz', 'maybe', "place:Mate Gaz's");
+    S.mins = 12 * 60; show('home');
+  });
+  await page.click('.go[data-go="notebook"]');
+  const gaz = page.locator('.lead', { hasText: "Gaz's code reader" });
+  await gaz.hover();
+  await expect(gaz.locator('.nocar')).toBeVisible();                     // pointing at it: Get the car first
+  await expect(gaz.locator('.nocar')).toHaveText('Get the car first');
+  await gaz.click();
+  expect(await dialogText(page)).toContain('Get the car first');          // tapping it says so too…
+  expect(await page.evaluate(() => S.place)).toBe(null);                  // …and you're still at home
+  await ok(page);
+  // already out in her car (she's driving you about): the same lead takes you there
+  await page.evaluate(() => { lift().out = true; show('city'); show('notebook'); });
+  const gazInTown = page.locator('.lead', { hasText: "Gaz's code reader" });
+  await gazInTown.hover();
+  await expect(gazInTown.locator('.nocar')).toHaveCount(0);
+  await gazInTown.click();
+  expect(await page.evaluate(() => S.place)).toBe("Mate Gaz's");
+  expect(errors).toEqual([]);
+});
+
+test("your own car fine: a lead in the notebook still drives you straight there (Steve, v145)", async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { job('codes', 'Read the fault codes', null); lead('codes', 'gaz-reader', "Borrow Gaz's code reader", 'Gaz', 'maybe', "place:Mate Gaz's"); S.mins = 12 * 60; show('home'); });
+  await page.click('.go[data-go="notebook"]');
+  const gaz = page.locator('.lead', { hasText: "Gaz's code reader" });
+  await gaz.hover();
+  await expect(gaz.locator('.nocar')).toHaveCount(0);
+  await gaz.click();
+  expect(await page.evaluate(() => S.place)).toBe("Mate Gaz's");
+  expect(errors).toEqual([]);
+});
+
+test("a reader that didn't fit stays in the parts box: never back at the port, and Gaz doesn't hand his over again (Steve, v145)", async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  // both wrong readers tried already, but somehow still marked as yours (an older save): not at the port
+  await page.evaluate(() => {
+    job('codes', 'Read the codes', 'light');
+    S.inv['reader-old'] = S.inv['reader-cheap'] = S.inv['reader-good'] = true;
+    S.flags['tried-reader-old'] = S.flags['tried-reader-cheap'] = true;
+    S.flags.hatchOff = true; S.screen = 'port'; render();
+  });
+  await expect(page.locator('.hs[data-go="act:tryplug:reader-old"]')).toHaveCount(0);
+  await expect(page.locator('.hs[data-go="act:tryplug:reader-cheap"]')).toHaveCount(0);
+  await expect(page.locator('.hs[data-go="act:tryplug:reader-good"]')).toHaveCount(1);   // only the one you haven't tried
+  // Gaz: you've had his reader and it's in the parts box; he doesn't give it you again
+  await page.evaluate(() => {
+    S.inv['reader-old'] = false;
+    lead('codes', 'gaz-reader', "Borrow Gaz's code reader", 'Gaz', 'maybe', "place:Mate Gaz's"); closeLead('gaz-reader', 'x', 'wrong plug');
+    S.mins = 12 * 60; S.flags.gazTried = S.day - 1; DIALOG = null; visit("Mate Gaz's"); DIALOG = null; S.inside = true; talk("Mate Gaz's");
+  });
+  expect(await dialogText(page)).toContain('Did my reader work?');
+  expect(await page.evaluate(() => !!S.inv['reader-old'])).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("Mill Lane in her car: no Into town or Drive home buttons; tap her car to go into town (Steve, v145)", async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  // your car on a flat, you've walked home, told her, and she's brought you back to it
+  await page.evaluate(() => { job('tyre', 'Sort out the flat tyre', null); S.road = { spare: true, walked: true }; S.flags.punctured = true; S.mins = 12 * 60; lift().out = true; DIALOG = null; show('roadside'); });
+  await expect(page.locator('.acts button')).toHaveCount(0);           // no buttons
+  const her = page.locator('.hs[data-go="act:roadtown"]');
+  await expect(her).toHaveCount(1);
+  await expect(page.locator('.hs[data-go="act:roadtown"] + .lab')).toHaveText("Wife's car: into town");   // pointing at it
+  await tap(page, 'act:roadtown');
+  expect(await page.evaluate(() => S.screen)).toBe('city');            // off into town
+  expect(errors).toEqual([]);
+});
+
+test('the 10 mm: tapping the gap or anything in drawer 1 or 2 crosses its lead off in the notebook (Steve, v145)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => {
+    job('ten', 'Get a 10 mm: a full socket set', null);
+    lead('ten', 'ten-drawer', 'Look for the 10 mm socket (toolbox, drawer 1)', 'you', 'hopeful', 'toolbox');
+    lead('ten', 'ten-spanner', 'Look for a 10 mm spanner (toolbox, drawer 2)', 'you', 'hopeful', 'toolbox');
+    S.screen = 'toolbox'; render();
+  });
+  await tap(page, 'act:drawer:1'); await idle(page);
+  await tap(page, 'act:find10');                                        // the sockets in the drawer: the gap, or any of them
+  expect(await dialogText(page)).toContain('10-shaped gap');
+  await ok(page);
+  await tap(page, 'act:drawer:1'); await idle(page);                    // push it shut
+  await tap(page, 'act:drawer:2'); await idle(page);
+  await tap(page, 'act:findspanner');                                   // the spanners in the drawer
+  expect(await dialogText(page)).toContain('never a 10');
+  await ok(page);
+  expect(await page.evaluate(() => [leadOpen('ten-drawer'), leadOpen('ten-spanner')])).toEqual([false, false]);   // both crossed off
+  expect(errors).toEqual([]);
+});
+
+test("under the bonnet the car's left headlight is on your right, as you look down from the front (Steve, v145)", async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { breakLamp('left'); DIALOG = null; QUEUE.length = 0; S.screen = 'bonnet'; render(); });
+  const left = await page.locator('.hs[data-go="act:lamp:left"]').boundingBox();
+  const right = await page.locator('.hs[data-go="act:lamp:right"]').boundingBox();
+  expect(left.x).toBeGreaterThan(right.x);                               // the left one is on the screen's right
+  await expect(page.locator('.hs[data-go="act:lamp:left"] + .lab')).toHaveText('Left headlight: smashed');
+  expect(errors).toEqual([]);
+});
+
+test('the notebook lists what is coming in the post, from Zamanon and Thee Bay, and what is waiting by the front door (Steve, v145)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { S.screen = 'home'; render(); show('notebook'); });
+  await expect(page.locator('.nb .post')).toHaveCount(0);                 // nothing ordered: nothing listed
+  await page.evaluate(() => { S.screen = 'home'; order('reader-cheap', 1, 'Zamanon'); order('reader-good', 2, 'Thee Bay'); DIALOG = null; show('notebook'); });
+  const post = page.locator('.nb .post');
+  await expect(post).toContainText('Coming in the post');
+  await expect(post).toContainText('Code reader');
+  await expect(post).toContainText('Zamanon, tomorrow');
+  await expect(post).toContainText('Thee Bay');
+  // the Zamanon one arrives: by the front door now
+  await page.evaluate(() => { S.screen = 'home'; S.day += 1; S.mins = 11 * 60; deliverParcels(); DIALOG = null; show('notebook'); });
+  await expect(page.locator('.nb .post')).toContainText('by the front door');
+  expect(errors).toEqual([]);
+});
+
+test('a speech bubble is always in front of the name label of the thing you point at (Steve, v145)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  // a name label and a speech bubble, both on screen: the bubble is on the higher layer
+  const layers = await page.evaluate(() => {
+    SPEAKER = [240, 200]; say('The wife', '"Testing."'); render();
+    const lab = document.querySelector('#stage .lab'), dlg = document.querySelector('#stage .dlg');
+    return [+getComputedStyle(lab).zIndex, +getComputedStyle(dlg).zIndex];
+  });
+  expect(layers[1]).toBeGreaterThan(layers[0]);
+  expect(errors).toEqual([]);
+});
+
 test('with the card blocked, every till says: card declined, go to the bank to fix it', async ({ page }) => {
   const errors = [];
   await start(page, errors);
@@ -4397,7 +4541,7 @@ test("the wife's car lives on its own drive the other side of the house: she nee
   expect(flash[0]).not.toBe(flash[1]);                                       // orange, then not
   await tap(page, 'act:toroad'); await idle(page);
   expect(await page.evaluate(() => [S.screen, !!S.road.watching])).toEqual(['roadside', false]);   // no wheel to fit: she stays in the car
-  await act(page, 'Into town'); await idle(page);
+  await tap(page, 'act:roadtown'); await idle(page);                    // tap her car: into town (no buttons: Steve, v145)
   expect(await page.evaluate(() => S.screen)).toBe('city');
   await page.evaluate(() => { S.road = null; render(); });                   // fixed: it's gone from Mill Lane
   await expect(page.locator('.hs[data-go="act:toroad"]')).toHaveCount(0);

@@ -1031,6 +1031,26 @@ SCREENS.cafemenu = {
   },
   actions() { return []; }
 };
+// What you're waiting for in the post, at the top of the notebook (Steve, v145): each order on its way (who from, which day),
+// and any parcel left by the front door. Nothing coming: nothing shown
+function postHtml() {
+  const lines = [];
+  for (const p of S.parcels || []) {                                 // on its way
+    const left = p.dueDay - S.day;                                   // days to go
+    const day = DAYS[p.dueDay % 7];                                  // its day, MON to SUN…
+    const when = left <= 0 ? 'today' : left === 1 ? 'tomorrow' : day.charAt(0) + day.slice(1).toLowerCase();   // …written Mon to Sun
+    lines.push(`<div class="info">· ${esc(ITEMS[p.item].name)} <i>(${esc(p.from)}, ${when})</i></div>`);
+  }
+  for (const p of S.doorstep || []) lines.push(`<div class="ok">· ${esc(ITEMS[p.item].name)} <i>(by the front door)</i></div>`);   // here: go and get it
+  if (!lines.length) return '';
+  return `<div class="job open post"><h3>Coming in the post</h3>${lines.join('')}</div>`;
+}
+// A lead in the notebook: tap it to go; one to a place in town you can't get to (no car) says so when you point at it (Steve, v145)
+function leadHtml(l) {
+  const noCar = noCarReason(l.go || '');                             // why you can't go there now, or null
+  const warn = noCar ? `<span class="nocar">Get the car first</span>` : '';   // shown on hover (index.html)
+  return `<div class="lead${noCar ? ' blocked' : ''}" data-go="${esc(l.go)}">→ ${esc(l.text)} <i>(${esc(l.who)} · ${esc(l.sure)})</i>${warn}</div>`;
+}
 SCREENS.notebook = {
   size: [480, 270],
   paint() {
@@ -1050,7 +1070,7 @@ SCREENS.notebook = {
       let h = `<div class="job ${j.status}" style="margin-left:${depth * 0.8}em"><h3>${j.status === 'done' ? '✔ ' : ''}${esc(j.title)}</h3>`;
       if (j.status === 'open') {
         for (const n of j.notes) h += `<div class="${n.kind}">${n.kind === 'ok' ? '✔' : n.kind === 'x' ? '✘' : '·'} ${esc(n.text)}</div>`;
-        for (const l of open) h += `<div class="lead" data-go="${esc(l.go)}">→ ${esc(l.text)} <i>(${esc(l.who)} · ${esc(l.sure)})</i></div>`;
+        for (const l of open) h += leadHtml(l);
         if (!open.length && !kids.some(k => k.status === 'open')) h += `<div class="none">No leads. Sit in the car and think? Ring someone? Wait for something to turn up?</div>`;
       }
       h += '</div>';
@@ -1060,7 +1080,7 @@ SCREENS.notebook = {
     const roots = S.jobs.filter(j => !j.parent);
     const jobsHtml = roots.map(r => block(r, 0)).join('');
     const copied = S.flags.fuseCopy ? fuseCopyHtml() : '';            // the fuse diagram, copied off the internet onto a page of its own
-    const html = jobsHtml + copied;
+    const html = postHtml() + jobsHtml + copied;                       // what's coming in the post, first
     return `<div class="ov nb"><div class="cols">${html}</div></div>`
       + '<button class="ov nbflip prev" data-act="nbpage:-1">◀</button><button class="ov nbflip next" data-act="nbpage:1">▶</button>';
   },
@@ -1549,6 +1569,9 @@ SCREENS.toolbox = {
       if (d === 5 && !S.flags.meterOK) spot('Multimeter: test it', [dx + 10, dy + 20, 44, 60], 'act:meter');
       if (d === 5 && !S.inv.torch) spot('Torch', [dx + 60, dy + 54, 98, 26], 'act:takeTorch');   // tap the torch itself to take it (no button: Steve)
       if (d === 6) spot('Breaker bar', [dx + 2, dy + 22, 134, 24], 'act:look:Breaker bar');
+      const tray = [dx + 4, dy + 2, CHEST.x1 - CHEST.x0 - 8, 76];       // the whole of the open drawer's insides
+      if (d === 1) spot('The sockets: look for the 10 mm', tray, 'act:find10');   // tap the gap, or any of it: you've looked (Steve, v145)
+      if (d === 2) spot('The spanners: look for the 10 mm', tray, 'act:findspanner');
     }
     // tap a drawer's front to pull it out; tap the open one's front to push it back
     for (let k = 0; k < 6; k++) {

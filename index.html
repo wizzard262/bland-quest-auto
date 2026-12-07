@@ -104,7 +104,7 @@
   @keyframes blink { 50% { opacity: 0; } }
 
   /* ---- the dialog box ---- */
-  .dlg { position: absolute; background: var(--ink); border: 3px solid var(--mint); padding: .8em 1.1em; font: 1.3cqw/1.4 Tahoma, 'Segoe UI', sans-serif; color: #f4f4f0; box-sizing: border-box; }
+  .dlg { position: absolute; z-index: 3; background: var(--ink); border: 3px solid var(--mint); padding: .8em 1.1em; font: 1.3cqw/1.4 Tahoma, 'Segoe UI', sans-serif; color: #f4f4f0; box-sizing: border-box; }
   .dlg.note { left: 50%; bottom: 3%; transform: translateX(-50%); width: 62%; }
   /* a speech bubble: white, above the speaker, with an arrow pointing down at them */
   .dlg.bubble { width: 40%; transform: translate(-50%, calc(-100% - 22px)); background: #fbfbf6; color: #101018; border-color: #101018; border-radius: 14px; }
@@ -266,6 +266,8 @@
   .nb .none { color: #a03030; }
   .nb .lead { color: #1a4a9a; cursor: pointer; } .nb .lead:hover { text-decoration: underline; }
   .nb .lead i { color: #6a6a7a; font-size: .85em; }
+  .nb .lead .nocar { display: none; margin-left: .4em; padding: 0 .4em; color: #fff; background: #a02020; font: bold .85em Tahoma, sans-serif; }   /* no car to get there in: says so on hover */
+  .nb .lead.blocked:hover .nocar { display: inline; }
   /* a picture copied into the notebook: a page of its own */
   .nb .copied { break-before: column; break-inside: avoid; height: 100%; }
   .nb .copied h3 { margin-top: 0; }

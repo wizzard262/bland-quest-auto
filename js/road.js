@@ -40,7 +40,7 @@ function punctureOnTheWayHome() {
   if (S.flags.punctured) return false;                              // once a game
   if (!S.flags.beenIn) return false;                                // not till you've been in the house: you meet her in there first (Steve)
   if (S.screen !== 'city' && S.screen !== 'place') return false;    // only driving home from town
-  if (S.mins < 8 * 60 || S.mins >= 17 * 60) return false;           // by day, so she's up when you get home
+  if (S.mins < 8 * 60 || S.mins >= 15 * 60) return false;           // by day, 3 at the latest, so you're home in time to find her in the garden (Steve, v145)
   const opening = findJob('pickup');
   if (!opening || opening.status !== 'done') return false;          // not in the opening (driving home from the MOT)
   if (isDrunk()) return false;                                      // the police get you first
@@ -181,13 +181,8 @@ SCREENS.roadside = {
   actions() {
     const a = [];
     if (!S.road || S.road.fitted || S.road.spareOn || FLAT_DRIVE) return [];                         // fixed: tap your car to drive it home (no button)
-    if (!S.road.walked) {
-      if (!S.road.spare) a.push({ label: 'Open the boot', act: 'roadboot', pulse: !!S.flags.phoneDead });
-    } else {
-      a.push({ label: 'Into town (in her car)', act: 'roadtown' });
-      a.push({ label: 'Drive home (in her car)', act: 'roadhome' });
-    }
-    return a;
+    if (!S.road.walked && !S.road.spare) a.push({ label: 'Open the boot', act: 'roadboot', pulse: !!S.flags.phoneDead });
+    return a;                                                        // in her car: no buttons, tap her car to go into town (Steve, v145)
   }
 };
 // Tried the boot and the phone: nothing else for it but to walk home. The pavement glows both ways; tap it (no button: Steve)

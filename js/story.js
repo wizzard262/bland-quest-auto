@@ -1601,7 +1601,7 @@ const TALK = {
     noHelp('Auntie Jean', line + '\n\n(Harold was her husband. He died in a freak gearbox sensor accident in 1982.)');
   },
   "Mate Gaz's"() {
-    if (S.inv['reader-old'] || !leadExists('gaz-reader')) return say("Gaz's", '"Alright? Did my reader work?"');
+    if (S.inv['reader-old'] || S.flags['tried-reader-old'] || !leadExists('gaz-reader')) return say("Gaz's", '"Alright? Did my reader work?"');   // you've had it already (it's in your parts box now: Steve, v145)
     if (!S.flags.gazTried) {
       S.flags.gazTried = S.day;
       return noHelp("Gaz's", '"Can\'t find it. Might\'ve lent it to the brother-in-law. Come back tomorrow."');
