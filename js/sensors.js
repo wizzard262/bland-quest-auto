@@ -399,17 +399,26 @@ Object.assign(ACTIONS, {
     if (!S.flags.wireColours && !S.flags.colourMismatch) {         // the first look: the colours don't match
       S.flags.colourMismatch = true;
       anger(5);
-      lead('new-sensor', 'wire-colours', 'Find out which wire goes where (the wiring diagram on TechDocs)', 'you', 'sure', 'app:TechDocs');
+      lead('new-sensor', 'wire-colours', 'Find out which wire goes where (a wiring diagram: Weak-a-pedia?)', 'you', 'sure', 'app:TechDocs');
       say('The wires', 'The sensor\'s wires are brown, blue and white. The old plug\'s are red, yellow and green.\n\nWhich goes where? Get it wrong and who knows what it\'ll do. You\'ll have to find out first.');
     }
   },
-  // the wire colours, off TechDocs
+  // Weak-a-pedia's wiring section has been vandalised: it sends you to the book on the manuals shelf (Steve: a book you need)
+  wiresee() {
+    if (leadExists('wire-book')) return;
+    pass(5);
+    closeLead('wire-colours', 'x', 'Weak-a-pedia: the wiring section has been vandalised');
+    wireBookLead('Weak-a-pedia');
+    say('Weak-a-pedia', 'Vandalised. Of course it has.\n\n"See Wiring Diagrams Vol. 2, circuit 214." You\'ve got that one. It\'s on the manuals shelf in the garage.');
+  },
+  // the wire colours, off circuit 214 in Wiring Diagrams Vol. 2 (the book on the manuals shelf: wiringDiagram, extras.js)
   wirenote() {
     if (S.flags.wireColours) return;
     pass(10);
     S.flags.wireColours = true;
     closeLead('wire-colours', 'ok', 'Wiring: brown to red, blue to green, white to yellow');
-    say('The wiring diagram', 'Brown to red. Blue to green. White to yellow. Of course.\n\nYou write it on your hand.');
+    closeLead('wire-book', 'ok', 'Wiring Diagrams Vol. 2: brown to red, blue to green, white to yellow');
+    say('The wiring diagram', 'Circuit 214. Brown to red. Blue to green. White to yellow. Of course.\n\nYou write it on your hand.');
   },
   // tap a wire on the left (or a joined one, to undo it)
   wirepick(k) {

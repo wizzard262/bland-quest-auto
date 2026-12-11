@@ -337,6 +337,14 @@ function wifeWantsYouUp() {
   if (wifeSunbathing() || S.flags.wifeWatches || S.flags.wifeOffToBed || S.flags.onFloor) return false;   // out the back, or he's come home drunk
   return S.flags.wifeBedCall !== nightOf();                          // once a night
 }
+// Already in the house when it gets to 7 (charging the phone, making tea, waiting): the first time you're back in the room
+// with nothing else going on, the same moment and painting (Steve: it was missed when the clock ticked over indoors)
+function nightieIfDue() {
+  if (S.screen !== 'room' || DIALOG || ANIM || STILL) return;         // only in the room, once whatever's on has finished
+  if (!wifeWantsYouUp()) return;
+  wifeAtTheDoor();
+  render();
+}
 const NIGHTIE_LOOK_MS = 3000;                                         // how long you see her standing there before her painting
 function wifeAtTheDoor() {
   S.flags.wifeBedCall = nightOf();
@@ -619,6 +627,7 @@ function shoutFromGarden() {
   const door = P((BACK_DOOR[0] + BACK_DOOR[1]) / 2, 0, BACK_DOOR[2]);  // the top of the back door
   SPEAKER = [door[0], door[1] - 4];                                   // the bubble comes from there
   say('The wife', OUT_HERE);
+  DIALOG.fromGarden = true;                                           // she's shouting from out there: not in the room while she says it (Steve)
 }
 // Out in the garden: there she is; the first time ever, the still of her flashes up (never again),
 // after a second of seeing the garden (Steve)
@@ -655,7 +664,8 @@ function afterWhatsPlaying(next) {
 const PC_LOOK_MS = 3000;
 // What she's found, for each computer lead: the most useful first (a lead id, then her words)
 const PC_HINTS = [
-  ['wire-colours', 'The wiring diagram\'s on Weak-a-pedia. It says which wire goes where.'],
+  ['wire-colours', 'Weak-a-pedia\'s wiring page has been vandalised. It just says see Wiring Diagrams Volume 2. Isn\'t that one of your books on the garage shelf?'],
+  ['wire-book', 'That Wiring Diagrams Volume 2. It\'s on your shelf in the garage, Husband. Circuit 214.'],
   ['forum', 'There\'s a forum, Reedit. Loads of people with the same red light. Have a look.'],
   ['fusediagram', 'The fuse box diagram\'s on Weak-a-pedia. Copy it into your notebook.'],
   ['bat-online', 'You can get those little batteries on Zamanon. They\'d come tomorrow.'],
@@ -671,7 +681,8 @@ function pcHint() {
 }
 // Which time this would be: 'wiring' (you need the wiring diagram), 'scan' (after the engine scan), or null (not due)
 function pcWifeOccasion() {
-  if (leadOpen('wire-colours') && !S.flags.pcWifeWiring) return 'wiring';   // the soldering: which wire goes where
+  const needWiring = leadOpen('wire-colours') || leadOpen('wire-book');   // the soldering: which wire goes where
+  if (needWiring && !S.flags.pcWifeWiring) return 'wiring';
   if (S.flags.codes && !S.flags.pcWife && pcHint()) return 'scan';          // you've had the engine scanned: what's next
   return null;
 }
@@ -698,8 +709,14 @@ function wifeAtComputer() {
     };
   });
 }
+// A lead to the wiring book on the manuals shelf (from Weak-a-pedia, or the wife)
+function wireBookLead(who) {
+  lead('new-sensor', 'wire-book', 'Wiring Diagrams Vol. 2, circuit 214: on the manuals shelf', who, 'fairly sure', 'shelf');
+}
 // Standing by the desk: what she's found
 function pcWifeSays() {
+  const wiring = leadOpen('wire-colours') || leadOpen('wire-book');  // she's found where the wiring diagram is: the book on the shelf
+  if (wiring) wireBookLead('the wife');
   SPEAKER = wifeHead();
   say('The wife', '"I\'ve been on the computer, Husband, looking for something to help. ' + pcHint() + '"', [
     { label: 'OK', run() { PC_WIFE.state = 'back'; } }                // then back to what she was doing
@@ -1602,7 +1619,7 @@ const TALK = {
     noHelp('Auntie Jean', line + '\n\n(Harold was her husband. He died in a freak gearbox sensor accident in 1982.)');
   },
   "Mate Gaz's"() {
-    if (S.inv['reader-old'] || S.flags['tried-reader-old'] || !leadExists('gaz-reader')) return say("Gaz's", '"Alright? Did my reader work?"');   // you've had it already (it's in your parts box now: Steve, v145)
+    if (S.inv['reader-old'] || S.flags['tried-reader-old'] || !leadExists('gaz-reader')) return say("Gaz's", '"Alright? Did my reader work?"');   // you've had it already (you've still got it)
     if (!S.flags.gazTried) {
       S.flags.gazTried = S.day;
       return noHelp("Gaz's", '"Can\'t find it. Might\'ve lent it to the brother-in-law. Come back tomorrow."');
@@ -1934,13 +1951,8 @@ const ACTIONS = {
     if (S.inv.torch) return say('The torch', 'You\'ve got it.');
     S.inv.torch = true; sfx('click');
     closeLead('torch', 'ok');
-    lead('nut3', 'batteries', 'Batteries for the torch', 'you', 'sure', 'home');
+    lead('nut3', 'batteries', 'AA batteries for the torch: the Pound Shop sells them', 'you', 'sure', 'place:Pound Shop');   // (no kitchen drawer full of batteries: Steve)
     say('The torch', 'You click it on. Nothing. You shake it. Nothing. Flat batteries.');
-  },
-  batteries() {
-    pass(15);
-    torchWorks('Batteries from the kitchen drawer: the torch works');   // lit, its painting, and on the list (extras.js)
-    say('The kitchen drawer', 'Takeaway menus, string, a key to nothing, three dead batteries… and two good ones. The torch works!');
   },
   hedge() {
     say('The hedge', 'A privet hedge. Neatly trimmed. Nothing on it but leaves.');   // just to look at: no stick off it (Steve); the golf club in the parts box is the stick
@@ -2252,13 +2264,14 @@ const ACTIONS = {
     if (!S.flags.f23Checked) {                                      // F23 first: it looks fine, but you can't tell by looking
       S.flags.f23Checked = true;
       closeLead('checkf23', 'x', 'Fuse F23 looks fine');
-      lead('meaning', 'meter', 'Test every fuse with the multimeter (toolbox, drawer 5)', 'you', 'sure', 'toolbox');
+      if (meterFound()) lead('meaning', 'meter', 'Test every fuse with the multimeter (garage shelf)', 'you', 'sure', 'stores');   // found already: it's on the shelf
+      else lead('meaning', 'meter', 'Test every fuse with the multimeter (toolbox, drawer 5)', 'you', 'sure', 'toolbox');
       if (S.flags.meterFlat) meterBatteryJob();                     // you already know its battery's flat
       return say('Fuse F23', 'You pull F23 and hold it up to the light. It looks fine.\n\nBut you can\'t always tell by looking. The only way to be sure: test every fuse with a multimeter. There\'s one in the toolbox.');
     }
     if (S.flags.fusesTested) return say('The fuses', 'You\'ve tested all thirty. All fine, except the cigarette lighter.');
     if (!S.flags.meterOK) {                                         // nothing to test them with yet
-      if (S.flags.meterFlat) return say('The fuses', 'Thirty fuses, and nothing to test them with. The multimeter\'s battery is flat.');
+      if (S.flags.meterFlat) return say('The fuses', 'Thirty fuses, and nothing to test them with. The multimeter on the garage shelf has a flat battery.');
       return say('The fuses', 'Thirty fuses. You need the multimeter from the toolbox to test them.');
     }
     testAllFuses();
@@ -2474,8 +2487,9 @@ It arrives ${arrivesWhen(days)}. It'll be left by the front door.`);
 // THE MULTIMETER AND THE FUSES: test every fuse; the meter's battery is flat, and it's an odd one
 // (a tiny 12 volt 23A). The Pound Shop and the Hardware Shop haven't got one; only Zamanon online has.
 // =====================================================================
-// The multimeter: in drawer 5 of the toolbox, till it has its new battery; then it lives on the garage shelf (Steve)
+// The multimeter: in drawer 5 of the toolbox till you find it (try it once); then it lives on the garage shelf (Steve)
 const METER_NAME = 'Multimeter';
+const meterFound = () => !!S.flags.meterOK || !!S.flags.meterFlat;  // found and tried: it's on the garage shelf now
 function testMeter() {
   pass(5);
   sfx('beep');
@@ -2486,9 +2500,11 @@ function testMeter() {
     anger(5);
     return say('The multimeter', 'You try the batteries from the shop. They\'re AAs. The meter takes one tiny battery the size of your little finger.\n\nNo.');
   }
+  const justFound = !S.flags.meterFlat;                              // the first time: out of the toolbox, onto the garage shelf (Steve)
   S.flags.meterFlat = true;
   if (leadExists('meter')) meterBatteryJob();                       // you need it for the fuses: a job to get a battery
-  say('The multimeter', 'You turn it on. The screen fades, flickers and dies. Its battery is flat.\n\nYou open the back: one tiny 12 volt battery, type 23A. You\'ve never seen one in a shop.');
+  const shelf = justFound ? '\n\nIt goes on the garage shelf.' : '';
+  say('The multimeter', 'You turn it on. The screen fades, flickers and dies. Its battery is flat.\n\nYou open the back: one tiny 12 volt battery, type 23A. You\'ve never seen one in a shop.' + shelf);
 }
 // A job in the notebook: get a battery for the multimeter (once), with three places to try
 function meterBatteryJob() {
@@ -2572,8 +2588,8 @@ function underBeamMoved() {
     SPIDER_RUN = UNDER_SPIDER;
     UNDER_SPIDER = null;
     S.flags.spiderSeen = true;
-    sfx('creak');
-    moment('spider', 2600);                                           // it freezes in the light, then runs for it
+    moment('spider', SPIDER_MS);                                      // it freezes in the light for a second, then runs for it…
+    sfx('tinkle', SPIDER_HOLD_MS / 1000);                             // …with a tinkle as it scuttles off (Steve)
     say('Under ' + S.under, 'Something in the beam moves. A spider. A big one. It scurries off into the dark.');
   }
 }
@@ -2590,9 +2606,7 @@ function nutSpotted() {
 function plugTried(id) {
   const first = !S.flags['tried-' + id];                               // the first go makes you cross; after that you knew
   if (id === PLUG_IN) return ACTIONS.plug();                           // it's in: you stay at the port, like the others (Steve); no power, and it comes back out
-  S.flags['tried-' + id] = true;
-  S.inv[id] = false;                                                   // no good: it goes in the parts box
-  junkIt(id);
+  S.flags['tried-' + id] = true;                                       // no good, but you keep it: it's there to try again (Steve)
   sfx('clink');
   if (first) anger(10);
   if (id === 'reader-old') {                                           // Gaz's: from 1994
@@ -2618,7 +2632,7 @@ function openParcel(item) {
     finishJob('meter-battery', 'A pack of five 23A batteries from Zamanon. Needed one');
     closeLead('meter', 'ok', 'The multimeter works');
     lead('meaning', 'testfuses', 'Test every fuse with the multimeter', 'you', 'sure', 'fuseZoom');
-    return say('A parcel', 'Five tiny 12 volt batteries in a blister pack. You needed one.\n\nOne goes in the multimeter. It beeps! It goes on the garage shelf.\n\nNow test the fuses.');
+    return say('A parcel', 'Five tiny 12 volt batteries in a blister pack. You needed one.\n\nOne goes in the multimeter, on the garage shelf. It beeps!\n\nNow test the fuses.');
   }
   if (item === 'reader-good') {
     S.inv['reader-good'] = true;

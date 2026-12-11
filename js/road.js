@@ -706,25 +706,53 @@ function homeSoaked() {
   S.place = null;
   S.spot.home = SPOT_HOME.home.slice();                             // where he stops: where he always stands
   moment('walkup', WALKUP_MS);
+  sfx('lightning', WALKUP_MS * WALKUP_STRIKE / 1000);                 // nearly at the door: struck by lightning, CRACK (Steve)
   show('home');
 }
-// Trudging up to the house, dripping
+// Trudging up to the house, dripping; nearly at the door, a bolt of lightning hits him (Steve), and he smokes the rest of the way
+const WALKUP_STRIKE = 0.8;                                          // how far up the path the lightning hits him
+const STRIKE_LEN = 0.06;                                            // how long the flash and the bolt last (of the walk)
 MOMENTS.walkup = function (p) {
   [ISO.ox, ISO.oy] = VIEW.home;
   const [x, y] = alongPath(WALKUP_PATH, p), m = P(x, y);
+  const sinceStrike = p - WALKUP_STRIKE;                            // how long since the lightning (below 0: not yet)
+  if (sinceStrike >= 0 && sinceStrike < STRIKE_LEN) rect(0, 0, W, H, C.white);   // the flash lights up everything
   man(m[0], m[1], 'trudge', MAN_SIZE.home, p * 36, SOAKED);
   soakedDrips(m, p * 260);
   inFront('home', x, y);
+  const head = [m[0] + 4, m[1] - 19 * MAN_SIZE.home];               // the top of his head
+  if (sinceStrike >= 0 && sinceStrike < STRIKE_LEN) lightningBolt(head);
+  if (sinceStrike >= 0) smokeOff(head, sinceStrike);
 };
+// A jagged bolt of lightning from the top of the picture down to `to`
+function lightningBolt(to) {
+  const steps = 7;
+  let prev = [to[0] + 30, 0];                                       // it starts up in the sky, off to one side
+  for (let k = 1; k <= steps; k++) {
+    const f = k / steps;
+    const jag = k === steps ? 0 : (hash(k, 31) - 0.5) * 24;         // zig-zag, landing right on him
+    const pt = [lerp(to[0] + 30, to[0], f) + jag, to[1] * f];
+    pipe(prev[0], prev[1], pt[0], pt[1], 4, hex('#a8c8ff'));        // its blue glow…
+    line(prev[0], prev[1], pt[0], pt[1], C.white);                  // …and its white-hot core
+    prev = pt;
+  }
+}
+// Smoke rising off his head after the strike (t: how long since, as part of the walk)
+function smokeOff(head, t) {
+  for (let k = 0; k < 4; k++) {
+    const rise = ((t * 60 + k * 5) % 20);                           // each puff drifts up and starts again
+    disc(head[0] + Math.sin(t * 20 + k) * 2, head[1] - 3 - rise, 2 + Math.floor(rise / 8), shade(C.white, 0.6));
+  }
+}
 // Water running off him (n: how far it's run)
 function soakedDrips(m, n) {
   for (let k = 0; k < 4; k++) rect(m[0] + 1 + k * 2, m[1] - 4 + ((n + k * 13) % 8), 1, 2, hex('#b8c4d0'));
 }
 // You've come to where she is, soaked: she has something to say about it
 function tellWifeNow() {
-  if (!soakedAtHome() || DIALOG || isAsleep()) return;
+  if (!soakedAtHome() || DIALOG) return;
   const inGarden = S.screen === 'garden' && wifeSunbathing();
-  const indoors = S.screen === 'room' && !wifeSunbathing();
+  const indoors = S.screen === 'room' && !wifeSunbathing() && !isAsleep();   // (soaked, she's never indoors now: this is for older saves)
   if (inGarden || indoors) tellWife();
 }
 function tellWife() {
@@ -733,7 +761,7 @@ function tellWife() {
   const wet = inTheSun ? 'You\'re dripping on my lounger.' : 'You\'re dripping on the carpet.';
   const sunny = inTheSun ? 'I\'ve been out here in the sun all day.' : 'I was out in the garden in the sun all day.';
   wifeSays(`"Husband! You're SOAKED. ${wet}"`, () => {
-    sayMe('"It rained. All the way home. And a car went through a puddle."', () => {
+    sayMe('"It rained. All the way home. A car went through a puddle. And I got struck by lightning."', () => {
       wifeWindsYouUp();
       wifeSays(`"Rained? It has NOT rained, Husband. ${sunny} Where's the car?"`, () => {
         sayMe('"A puncture. And the spare\'s flat. And my phone died."', () => {
@@ -755,8 +783,10 @@ function wifeSays(line, then) {
   SPEAKER = wifeHead();
   say('The wife', line, [{ label: 'OK', run: then || (() => {}) }]);
 }
-// Just back from the walk home: she's out in the garden, whatever the day (only that afternoon)
+// Just back from the walk home: she's out in the garden, whatever the day or the time, till you've told her (Steve: never in the house);
+// after that, the rest of that afternoon
 function sunnyAfterTheWalk() {
+  if (soakedAtHome()) return true;                                  // soaked and not told her yet: always out there
   const sun = S.flags.sunDay;
   return !!sun && sun.day === S.day && S.mins < sun.till;
 }

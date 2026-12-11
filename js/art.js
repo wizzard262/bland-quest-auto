@@ -168,12 +168,22 @@ function phoneIcon(x, y, s, unread, screenCol = C.glass) {
   rect(x + 2 * s, y + 3 * s, 7 * s, 10 * s, screenCol);             // the screen
   if (unread) { disc(x + 10 * s, y + s, 3 * s, C.red); text(String(Math.min(unread, 9)), x + 9 * s, y - s, C.white, s); }
 }
-// On a flat tyre: the phone pulses (a soft glow swelling and fading, no rattling), to say ring for help
+// On a flat tyre: the phone pulses (a soft glow swelling and fading), bounces up and down a little,
+// and a little red arrow above it points down at it, to say ring for help (Steve)
+const PHONE_HOP = 4;                                                // how high it bounces (strip pixels)
 function pulsingPhone(t) {
   const s = W > 500 ? 2 : 1;                                        // the town map is drawn twice size
-  const [x, y] = phoneIconAt(s);
+  const [x, rest] = phoneIconAt(s);                                 // where it sits
+  const hop = Math.round(Math.abs(Math.sin(t * Math.PI / PULSE_SECS * 2)) * PHONE_HOP) * s;   // two hops to each swell of the glow
+  const y = rest - hop;                                             // up off its spot
   const col = pulseGlow(t, x, y, 11 * s, 17 * s, s);
   phoneIcon(x, y, s, hudInfo().unread, col);                        // its screen swells with it
+  downArrow(x + Math.round(5.5 * s), y - 6 * s, s);                 // the arrow rides along above it
+}
+// A little red arrow pointing down, its tip at x, tipY
+function downArrow(x, tipY, s) {
+  poly([[x - 4 * s, tipY - 5 * s], [x + 4 * s, tipY - 5 * s], [x, tipY]], C.red);   // the head
+  rect(x - Math.round(1.5 * s), tipY - 11 * s, 3 * s, 6 * s, C.red);                // the stem
 }
 // PULSE: draws the eye to something to tap. Two ways to use it, both the same speed and colour:
 //   a thing drawn in the picture: call pulseGlow each frame, then draw the thing on top (it returns the colour the glow is now)
@@ -279,7 +289,7 @@ function hud() {
   text(fitJob('JOB: ' + info.task, room, s), 4 * s, 10 * s, C.ui, s);
   // phone in your pocket, with a red dot for unread texts (while it rings, it's drawn moving instead: ringingPhone)
   const [x, y] = phoneIconAt(s);
-  if (!CALL) phoneIcon(x, y, s, info.unread);
+  if (!CALL && !brokenDown()) phoneIcon(x, y, s, info.unread);     // (on a flat it bounces instead: pulsingPhone draws it)
   link('phone', x - s, y - 4 * s, 14 * s, 22 * s);
   // notebook in your other pocket: the list of jobs and leads
   const nx = W - 34 * s;
@@ -416,7 +426,7 @@ function isoCar(x, y, s = 1, col = C.car, opts = {}) {
   const hasLights = ours || !!opts.lights || (!broken && col === WIFE_CAR);               // has its lights on at night: yours, the wife's, a taxi…
   const lit = hasLights && opts.off ? 'off' : hasLights;                                  // …but not parked up at home (opts.off)
   const kickedNamed = opts.lampState || (ours ? kickedLamps() : { left: false, right: false });   // which of its headlights you've kicked in (the kick scene says for itself)
-  const kicked = lampsThisWayRound(kickedNamed, !!opts.alongX);                          // which lamp on the drawing that is
+  const kicked = opts.lampState || lampsThisWayRound(kickedNamed, !!opts.alongX);        // which lamp on the drawing that is (a lampState is in drawing terms already)
   if (!dz) poly(F([[-2, 2, sink], [26, 2, sink], [26, L + 2, sink], [-2, L + 2, sink]]), shade(C.floor, 0.6));     // shadow
   // the back: a solid hatch, or a saloon's rear window, and the flat deck behind it
   poly(F([[i0, K.hy, K.tz], [i1, K.hy, K.tz], [i1, K.ry0, K.rz], [i0, K.ry0, K.rz]]), K.rearGlass || rev ? glass : shade(col, 0.7));
@@ -506,12 +516,13 @@ function carBack(K, tail, col, broken) {
 let OUR_LAMPS = [];                                                   // where your car's headlights are on this screen: { pts, seed, cracked, crack } (render empties it)
 const LAMP_ON = hex('#fff4b8');                                       // a headlight, lit
 // The kicked lamps, as drawn on a car turned this way (Steve: the same headlight is smashed in every view)
-//   The "left" headlight is the one on your left as you face the car's front: as you kicked it, and under the bonnet.
-//   On the drive and in the kick scene the car is drawn the plain way round, and that lamp is the drawing's left one.
-//   Turned along the street (at a shop, on the town map, Mill Lane), x and y swap over: a mirror image, so the lamps swap too
+//   The "left" headlight is the car's own left, as the driver sits: so as you face the car's front it's on your RIGHT,
+//   the same as under the bonnet (Steve, 2026-12-07: fixing the left one there showed the right one fixed outside)
+//   On the drive the car is drawn the plain way round, facing you: the car's left is the drawing's right one.
+//   Turned along the street (at a shop, on the town map, Mill Lane), x and y swap over: a mirror image, so it's as named
 function lampsThisWayRound(named, alongX) {
-  if (!alongX) return named;                                         // the plain way round: as named
-  return { left: named.right, right: named.left };                  // mirrored: swap them over
+  if (alongX) return named;                                          // mirrored: the car's left is the drawing's left
+  return { left: named.right, right: named.left };                  // the plain way round, facing you: swap them over
 }
 // Which of your headlights you've kicked in (and not replaced yet)
 function kickedLamps() {
@@ -1017,7 +1028,7 @@ const UNDERSIDE = hex('#4a4540'), BLACKPART = hex('#24221f'), ALLOY = hex('#a4a6
 // The sensor's wires (the same three colours as the loom under the car)
 const SENSOR_WIRES = [C.red, C.warm, hex('#40a060')];
 const CARDBOARD = hex('#c09060');
-const FUSECOLS = [[C.red, '10A'], [C.car, '15A'], [C.warm, '20A'], [hex('#e8e8e0'), '25A'], [hex('#40a060'), '30A']];
+const FUSECOLS = [[C.red, '10A'], [C.car, '15A'], [C.warm, '20A'], [hex('#e8e8e0'), '25A'], [hex('#7a4a28'), '7.5A']];   // (the last row is brown, not green, so the multimeter's green dots show up on it: Steve)
 
 // A small warning-light icon, lit (bright) or not (dark)
 function warnLight(x, y, kind, col, lit) {

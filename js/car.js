@@ -589,8 +589,8 @@ const PLUGS = [
   ['reader-cheap', 'Zamanon reader', 240],
   ['reader-good', 'The used reader from Thee Bay', 370]
 ];
-// The readers you own just now (one that's been tried and didn't fit is in the parts box for good: Steve, v145)
-const ownedPlugs = () => PLUGS.filter(([id]) => S.inv[id] && !S.flags['tried-' + id]);
+// The readers you own: every one stays here to try again, even after it didn't fit, like the phone chargers (Steve)
+const ownedPlugs = () => PLUGS.filter(([id]) => S.inv[id] || S.flags['tried-' + id]);
 const PLUG_IN = 'reader-good';                                      // the one that fits, and stays in the port once it's in (S.flags.readerIn)
 // The plug being tried in the port, while its moment plays: { id, x, fits }
 let PLUG_TRY = null;

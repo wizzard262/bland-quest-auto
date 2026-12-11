@@ -945,7 +945,8 @@ MOMENTS.collapse = function (p) {                                    // he sways
   man(m[0], m[1], 'lie', MAN_SIZE.room);
 };
 let SPIDER_RUN = { x: 400, y: 214 };                                  // where the spider was when the beam caught it
-const SPIDER_FREEZE = 0.3;                                            // how long it sits frozen in the beam before it runs
+const SPIDER_MS = 2800, SPIDER_HOLD_MS = 1000;                        // the whole moment, and the second it sits frozen in the beam first (Steve)
+const SPIDER_FREEZE = SPIDER_HOLD_MS / SPIDER_MS;                     // …as a share of the moment
 MOMENTS.spider = function (p) {                                      // under something: a spider caught in the torch beam freezes, then scurries off
   if (p < SPIDER_FREEZE) return spiderAt(SPIDER_RUN.x, SPIDER_RUN.y, 0, true);   // frozen in the light: there it is
   const q = (p - SPIDER_FREEZE) / (1 - SPIDER_FREEZE);

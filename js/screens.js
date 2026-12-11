@@ -208,7 +208,6 @@ SCREENS.room = {
   },
   actions() {
     const a = [];
-    if (S.inv.torch && !S.flags.torchLit) a.push({ label: 'Look for batteries in the kitchen drawer', act: 'batteries' });
     return a;
   }
 };
@@ -224,6 +223,7 @@ const GARDEN_HEAD = [67, 55, 22];                                     // her hea
 // Is she out sunbathing? Never before the flat tyre; after it, some days (about half), only between 10am and 5pm (the tests turn it off)
 function wifeSunbathing() {
   const talking = !!DIALOG && DIALOG.title === 'The wife';            // mid-conversation she stays where she is, whatever the clock says
+  if (talking && DIALOG.fromGarden) return true;                      // shouting in from the garden: she's out there, not in the kitchen (Steve)
   if (talking && S.screen === 'garden') return true;
   if (talking && S.screen === 'room') return false;
   if (sunnyAfterTheWalk()) return true;                               // you've just walked home with a flat: always out there (road.js)
@@ -941,10 +941,10 @@ function appHTML(app) {
     <p><b>2.</b> If value is within specification, continue at step 4. If not, continue at step 2.</p><p><b>3.</b> Step deleted.</p>
     <p class="red">Diagram 12 of 12 failed to load.</p><p><button data-act="readdocs">Try to make sense of it (20 min)</button></p>
 
-    ${S.flags.colourMismatch ? `<h2>Selector sensor (TRS, 3-wire): wire colours, MY 03–05</h2><table>
-      <tr><td>BN (brown)</td><td>→ RD (red): supply, KL15</td></tr><tr><td>BU (blue)</td><td>→ GN (green): signal (see note 9)</td></tr>
-      <tr><td>WH (white)</td><td>→ YE (yellow): earth</td></tr></table>
-      <p><button data-act="wirenote">${S.flags.wireColours ? 'Noted' : 'Note the wire colours (10 min)'}</button></p>` : ''}</div></div>`;
+    ${S.flags.colourMismatch ? `<h2>Selector sensor (TRS, 3-wire): wire colours, MY 03–05</h2>
+      <p class="red">This section has been removed (vandalism). The table said "brown to whatever, it's fine, I did mine".</p>
+      <p>For the wire colours see <i>Wiring Diagrams Vol. 2</i>, circuit 214. [citation needed]</p>
+      <p><button data-act="wiresee">${leadExists('wire-book') ? 'Noted' : 'Note where to look (5 min)'}</button></p>` : ''}</div></div>`;
 }
 // A product row with a Buy button
 function product(id, extra) {
@@ -1049,7 +1049,8 @@ function postHtml() {
 function leadHtml(l) {
   const noCar = noCarReason(l.go || '');                             // why you can't go there now, or null
   const warn = noCar ? `<span class="nocar">Get the car first</span>` : '';   // shown on hover (index.html)
-  return `<div class="lead${noCar ? ' blocked' : ''}" data-go="${esc(l.go)}">→ ${esc(l.text)} <i>(${esc(l.who)} · ${esc(l.sure)})</i>${warn}</div>`;
+  // (who said so, but not how sure they were: Steve)
+  return `<div class="lead${noCar ? ' blocked' : ''}" data-go="${esc(l.go)}">→ ${esc(l.text)} <i>(${esc(l.who)})</i>${warn}</div>`;
 }
 SCREENS.notebook = {
   size: [480, 270],
@@ -1126,10 +1127,8 @@ SCREENS.garage = {
     garageShelves();                                                     // shelves next to the tool chest: what you've bought
     ibox(60, 0, 86, 18, 0, 40, C.red); ibox(60, 0, 86, 18, 40, 50, C.red);
     for (const z of [8, 16, 24, 32, 44]) onLeft(18, 62, 84, z, z + 1, C.redDim);
-    ibox(98, 0, 176, 26, 0, 28, C.bench, C.benchTop);
-    ibox(102, 4, 112, 14, 28, 36, C.tool);
-    ibox(124, 4, 140, 16, 28, 29, C.grey); onLeft(4, 124, 140, 29, 40, C.grey); onLeft(4, 125, 139, 30, 39, C.winGlass);
-    ibox(150, 4, 172, 16, 28, 38, C.red); line(...P(156, 10, 41), ...P(166, 10, 41), C.ink);
+    ibox(98, 0, 176, 26, 0, 28, C.bench, C.benchTop);                  // the workbench: nothing on it…
+    if (boxOnBench()) benchBoxSmall();                                 // …till the sensor box comes off the car (and till it goes back on: Steve)
     if (S.flags.screwsSpilt && !S.flags.n3found) for (let n = 0; n < 60; n++) { const p = P(100 + hash(n, 9) * 70, 30 + hash(9, n) * 30); px(p[0], p[1], C.steel); }
     ibox(0, 104, 18, 122, 0, 12, CARDBOARD); ibox(2, 106, 16, 120, 12, 22, CARDBOARD); ibox(0, 124, 16, 138, 0, 10, CARDBOARD);
     const carHere = !carAway();                                         // your car is in the garage (not on Mill Lane, not outside the pub)
@@ -1300,6 +1299,12 @@ SCREENS.underZoom = {
 const BOX_SCREWS = { 1: [122, 95], 2: [100, 117], 3: [78, 95], 4: [100, 73] };   // 4 small screws round the sensor (4 is at the back, hidden behind it)
 const SENSOR_SCREWS = 4;
 const BOX_CORNERS = [[66, 66], [134, 124], [66, 124]];             // the 3 holes in its corners for the bolts and the nut that hold it to the gearbox
+// The sensor box on the worktop, seen from across the garage: a steel box with the sensor's round hole in its top
+function benchBoxSmall() {
+  ibox(126, 6, 148, 20, 28, 36, C.steel2, C.steel);                  // the box
+  const hole = P(137, 13, 36);                                       // the middle of its top
+  ellipse(hole[0], hole[1], 4, 2, C.ink);                            // the hole the sensor sits in
+}
 // Is the box on the workbench? Only once it's off the car, and until it goes back on
 const boxOnBench = () => !!S.flags.boxOff && !S.flags.boxUp && !S.flags.fitted;
 // The new sensor's in and all four screws hold it (the snapped one's hole too, once you've found a screw): no trying other sensors now (Steve)
@@ -1513,9 +1518,9 @@ const DRAWER_NOTES = [
   'A multimeter, a crimping tool and loose fuses.',
   'A breaker bar, a bent wheel brace, the jack handle, and a hammer-shaped gap.'
 ];
-// What the note says about a drawer (the multimeter moves to the garage shelf once it works)
+// What the note says about a drawer (the multimeter moves to the garage shelf once you've found it)
 function drawerNote(d) {
-  if (d === 5 && S.flags.meterOK) return 'A crimping tool, loose fuses, and a multimeter-shaped gap.';
+  if (d === 5 && meterFound()) return 'A crimping tool, loose fuses, and a multimeter-shaped gap.';
   return DRAWER_NOTES[d - 1];
 }
 // The tool chest: where it is, and where each drawer's front is
@@ -1566,7 +1571,7 @@ SCREENS.toolbox = {
     if (d && !sliding) {
       pulledDrawer(d, 1);
       const dy = drawerSlot(d - 1) + 6, dx = CHEST.x0;                // where the open drawer's things lie
-      if (d === 5 && !S.flags.meterOK) spot('Multimeter: test it', [dx + 10, dy + 20, 44, 60], 'act:meter');
+      if (d === 5 && !meterFound()) spot('Multimeter: test it', [dx + 10, dy + 20, 44, 60], 'act:meter');
       if (d === 5 && !S.inv.torch) spot('Torch', [dx + 60, dy + 54, 98, 26], 'act:takeTorch');   // tap the torch itself to take it (no button: Steve)
       if (d === 6) spot('Breaker bar', [dx + 2, dy + 22, 134, 24], 'act:look:Breaker bar');
       const tray = [dx + 4, dy + 2, CHEST.x1 - CHEST.x0 - 8, 76];       // the whole of the open drawer's insides
@@ -1612,7 +1617,7 @@ function drawerContents(d, x0, y) {
     rect(x0 + 176, y + 68, 14, 6, C.warm);                                              // sweet wrapper
   }
   if (d === 5) {                                               // electrical
-    if (!S.flags.meterOK) {                                      // the multimeter (with its new battery in, it's on the garage shelf)
+    if (!meterFound()) {                                         // the multimeter (once found, it's on the garage shelf)
       rbox(x0 + 10, y + 20, 44, 60, 6, C.warm); rect(x0 + 16, y + 26, 32, 18, hex('#0a2a20')); disc(x0 + 32, y + 60, 9, C.ink);
     }
     for (let k = 0; k < 14; k++) rect(x0 + 70 + hash(k, 3) * 80, y + 14 + hash(3, k) * 28, 6, 8, FUSECOLS[k % 5][0]);

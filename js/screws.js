@@ -1,14 +1,14 @@
 // Bland Quest Auto: the screw jar.
-// Screw 3 on the bench snapped; its stub has to come out with the pliers from the drawers (the extractors fail). Then the third hole needs a
+// Screw 4 on the bench snapped; its stub has to come out with the pliers from the drawers (the extractors fail). Then the fourth hole needs a
 // screw, and somewhere in the screw jar on the garage shelf there's one that matches. Take the jar down and the
 // bottom falls out: hundreds of screws all over the garage floor, till you get the dustpan and brush from the corner
 // and sweep them up (move the
 // pointer over them), then sort through a tray of them, trying each in the hole. Most are wrong; one is right.
-//   S.flags.jarSwept: the floor's been swept up; S.flags.screw3: the third screw's found and in
+//   S.flags.jarSwept: the floor's been swept up; S.flags.screw3: the fourth screw's found and in (the flag keeps its old name)
 //   S.flags.screwsTried: the tray screws you've tried (by number)
 
 const SCREW_JAR = 'Screw jar';
-// Do you need a screw for the third hole? (the stub's out, and you haven't found one yet)
+// Do you need a screw for the fourth hole? (the stub's out, and you haven't found one yet)
 const screwNeeded = () => !!S.flags.stubOut && !S.flags.screw3;
 
 // ---------- the jar, on the garage shelf ----------
@@ -153,7 +153,7 @@ function sweptUp() {
   say('Swept up', 'Half an hour on your knees. Every last one is back in a jar.\n\nNow: one of these will fit. Tip a handful in the tray and try them.');
 }
 
-// ---------- the tray: try screws in the third hole ----------
+// ---------- the tray: try screws in the fourth hole ----------
 // [what it looks like: length, head, thread, colour], what you find when you try it, and how it goes:
 //   [how far in it winds (0 to 1), what it does then: 'bind' (jams and shakes), 'spin' (never bites), 'loose' (rattles about), 'big' (won't go in) or 'fits']
 const TRAY = [
@@ -189,19 +189,19 @@ SCREENS.screwtray = {
       if (tried.includes(k)) { line(x - 8, y - 8, x + len * 2, y + 8, C.red); return; }   // tried: crossed out
       spot(`Try screw ${k + 1}`, [x - 12, y - 14, len * 2 + 16, 28], 'act:trayscrew:' + k);
     });
-    tip('The screw tray', 'Tap a screw to try it in the third hole.', 1, 8);
+    tip('The screw tray', 'Tap a screw to try it in the fourth hole.', 1, 8);
     hud();
   },
   actions() { return []; }   // ◀ Back to the workbench
 };
-// Try screw k in the third hole: you see it tried, right or wrong (Steve)
+// Try screw k in the fourth hole: you see it tried, right or wrong (Steve)
 function trayScrew(k) {
   S.flags.screwsTried = S.flags.screwsTried || [];
   if (S.flags.screwsTried.includes(k)) return;
   pass(5);
   SCREW_TRYING = k;
   if (k === TRAY_RIGHT) {                                               // the one
-    show('bench');
+    benchForGood();                                                     // the tray's done with: ◀ Back from the bench goes to the garage, not the tray (Steve)
     screwSounds(SCREW_TEST_MS, 'ratchet');
     moment('screwTest', SCREW_TEST_MS);                                 // you see it go in the hole (Steve)
     ANIM.then = () => rightScrew(k);
@@ -213,6 +213,13 @@ function trayScrew(k) {
   moment('screwTest', SCREW_TRY_MS);
   ANIM.then = () => wrongScrew(k);
   render();
+}
+// Over to the workbench with the right screw, for good: the tray (and the shelf or the sweeping before it) drop out of the way back
+const TRAY_WAY = ['screwtray', 'stores', 'sweep'];
+function benchForGood() {
+  while (TRAY_WAY.includes(S.history[S.history.length - 1])) S.history.pop();   // how you got to the tray
+  if (S.history[S.history.length - 1] !== 'garage') S.history.push('garage');  // ◀ Back from the bench: the garage
+  S.screen = 'bench';
 }
 // It's the one: in it stays
 function rightScrew(k) {
@@ -281,9 +288,9 @@ MOMENTS.screwTest = function (p) {
   pipe(hx + 10, hy - 30, hx + 16, hy - 44, 6, handle);
 };
 
-// The third screw: a job once the stub's out
+// The fourth screw: a job once the stub's out
 function screwJob() {
-  job('screw3', 'Find a screw to match for the third hole', null);
+  job('screw3', 'Find a screw to match the fourth hole', null);
   lead('screw3', 'jar', 'The screw jar on the garage shelf', 'you', 'hopeful', 'stores');
 }
 

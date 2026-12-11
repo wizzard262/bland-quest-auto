@@ -489,3 +489,5 @@ SOUNDS.smash = t => {
 SOUNDS.angerup = t => { tone(t, [260, 620], 0.28, 0.05, 'sawtooth'); tone(t, [130, 310], 0.28, 0.04, 'square'); };   // anger rising
 SOUNDS.msgtone = t => { tone(t, 2093, 0.08, 0.07, 'square'); tone(t + 0.13, 2093, 0.08, 0.07, 'square'); };   // a text message: beep beep
 SOUNDS.plink = t => { tone(t, [1900, 1300], 0.09, 0.06); };
+SOUNDS.lightning = t => { hiss(t, 3000, 0.08, 0.9, 'highpass'); hiss(t + 0.02, 1500, 0.3, 0.6, 'bandpass'); tone(t, [90, 40], 1.2, 0.35, 'sawtooth'); hiss(t + 0.1, [500, 120], 1.8, 0.35, 'lowpass'); };   // struck by lightning: a sharp CRACK, then the thunder rolling (Steve)
+SOUNDS.tinkle = t => { [2637, 3136, 3520, 4186, 3520, 3136].forEach((f, i) => tone(t + i * 0.05, f, 0.1, 0.04, 'triangle')); };   // little feet scuttling off: a quick run of high notes (Steve)

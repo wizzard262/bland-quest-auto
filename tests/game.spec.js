@@ -5,6 +5,8 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 
 const GAME = pathToFileURL(path.resolve(__dirname, '..', 'index.html')).href;
+// The dialog you can tap now (not someone's bubble kept up behind your own line)
+const DLG = '.dlg:not(.waiting)';
 
 // ---------- helpers: each one is a thing a player does ----------
 // Start a brand-new game, close How to play, and play the opening (the MOT verdict, then drive home)
@@ -20,7 +22,7 @@ async function start(page, errors, skipOpening) {
   await page.evaluate(() => { S.money = 250; });           // enough to be going on with (running out has its own test)
   if (skipOpening) return;
   await talk(page);
-  await page.locator('.dlg').click();                    // his verdict: tap to carry on
+  await page.locator(DLG).click();                    // his verdict: tap to carry on
   await walkOutOfMot(page);
   await page.evaluate(() => { if (S.screen !== 'city') throw new Error('not on the town map'); show('home'); });   // the town map; then home
 }
@@ -41,7 +43,7 @@ async function ok(page) {
   await idle(page);
   for (let i = 0; i < 6; i++) {
     await idle(page);
-    const dlg = page.locator('.dlg');
+    const dlg = page.locator(DLG);
     if (!(await dlg.count())) return;
     const buttons = dlg.locator('button');
     if (await buttons.count()) await buttons.first().click();
@@ -51,11 +53,11 @@ async function ok(page) {
 // Click a dialog button by its words
 async function choose(page, words) {
   await idle(page);
-  await page.locator('.dlg button', { hasText: words }).first().click();
+  await page.locator(DLG + ' button', { hasText: words }).first().click();
   await ok(page);
 }
 // The words in the dialog now showing
-const dialogText = async page => { await idle(page); return page.locator('.dlg').innerText(); };
+const dialogText = async page => { await idle(page); return page.locator(DLG).innerText(); };
 // The ◀ Back button, top left (the only way back: no "Back to the garage" buttons)
 async function goBack(page) {
   await idle(page);
@@ -101,7 +103,7 @@ async function goPlace(page, name) {
     await page.evaluate(() => { if (S.screen !== 'home') { S.screen = 'home'; render(); } });
     await tap(page, 'city'); await idle(page);                           // tap the car (yours, or hers while yours is stuck)
     const herCar = await page.evaluate(() => !!HER_RIDE.at);             // hers: she says her piece, and you both get in
-    if (herCar) { await page.locator('.dlg').click(); await idle(page); }
+    if (herCar) { await page.locator(DLG).click(); await idle(page); }
   }
   const i = await page.evaluate(n => placeIndex(n), name);
   await page.click(`[data-act="cam:${i % 7},${Math.floor(i / 7)}"]`);   // look at that part of town on the little map
@@ -121,7 +123,7 @@ async function tryDoor(page) {
   if (await page.evaluate(() => S.inside)) return true;
   await page.locator('.hs[data-go="act:enter"]').click();
   await idle(page);
-  if (await page.locator('.dlg').count()) { await ok(page); return false; }
+  if (await page.locator(DLG).count()) { await ok(page); return false; }
   return true;
 }
 // The little game: go round the side of the nut, get behind it, and draw it out towards you
@@ -153,6 +155,7 @@ async function upToTheHouse(page) {
 async function findHer(page) {
   await tap(page, 'room'); await idle(page);
   expect(await page.evaluate(() => [S.screen, DIALOG && DIALOG.body])).toEqual(['room', OUT_HERE_WORDS]);   // "I'm out here, Husband!"
+  expect(await page.evaluate(() => wifeSunbathing())).toBe(true);       // …and she is: not standing in the kitchen while she shouts (Steve)
   await ok(page);
   await tap(page, 'act:garden'); await idle(page);
 }
@@ -164,7 +167,7 @@ async function ridesWithHer(page, first) {
   expect(await dialogText(page)).toContain('hair appointment');
   if (first) expect(await dialogText(page)).toContain('hurry');
   expect(await page.evaluate(() => [S.screen, !!DIALOG.at])).toEqual(['home', true]);   // a bubble from her
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('liftin');
   await idle(page);
   expect(await page.evaluate(() => [S.screen, withWife(), !!DIALOG])).toEqual(['city', true, false]);
@@ -203,26 +206,145 @@ test('the game starts at the MOT Test Centre: lovely car, but the red light is a
   expect(verdict).toContain('red light on the dashboard');
   expect(verdict).toContain('fail');
   expect(await page.evaluate(() => [findJob('pickup').status, !!findJob('codes'), !!S.inv['mot-sheet']])).toEqual(['done', true, true]);
-  expect(await page.locator('.dlg button').count()).toBe(0);           // nothing to choose yet: tap to carry on
-  expect(await page.locator('.dlg').textContent()).not.toContain('carry on');   // no words telling you to tap (Steve)
-  await page.locator('.dlg').click();
+  expect(await page.locator(DLG + ' button').count()).toBe(0);           // nothing to choose yet: tap to carry on
+  expect(await page.locator(DLG).textContent()).not.toContain('carry on');   // no words telling you to tap (Steve)
+  await page.locator(DLG).click();
   expect(await dialogText(page)).toContain('Anything else');
   // you ask in your own speech bubble; a tap anywhere carries on to his answer
-  await page.locator('.dlg button', { hasText: 'Can you fix it' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Can you fix it' }).click();
   expect(await page.evaluate(() => [DIALOG.title, !!DIALOG.at])).toEqual(['You', true]);
-  expect(await page.locator('.dlg.bubble button').count()).toBe(0);
+  expect(await page.locator(DLG + '.bubble button').count()).toBe(0);
+  // his bubble stays up behind yours, with the questions you didn't pick (Steve)
+  const kept = page.locator('.dlg.waiting');
+  await expect(kept).toHaveCount(1);
+  await expect(kept).toContainText('Anything else');
+  await expect(kept.locator('button', { hasText: 'What does the red light mean' })).toHaveCount(1);
+  await expect(kept.locator('button', { hasText: 'Can you fix it' })).toHaveCount(0);
+  await expect(kept.locator('button[data-opt]')).toHaveCount(0);       // its questions can't be picked till he's answered
   await page.mouse.click(600, 300);
   expect(await dialogText(page)).toContain('only test them');
+  await expect(kept).toHaveCount(0);                                   // his answer replaces it
   // every other question: no idea, mate
   for (const q of ['What does the red light mean', 'Who should I take it to']) {
-    await page.locator('.dlg button', { hasText: q }).click();
-    await page.locator('.dlg').click();
+    await page.locator(DLG + ' button', { hasText: q }).click();
+    await page.locator(DLG).click();
     expect(await dialogText(page)).toContain('No idea, mate');
   }
-  expect(await page.locator('.dlg button', { hasText: 'Back to the car' }).count()).toBe(0);   // no way out but the door (Steve)
+  expect(await page.locator(DLG + ' button', { hasText: 'Back to the car' }).count()).toBe(0);   // no way out but the door (Steve)
   await walkOutOfMot(page);
   await page.evaluate(() => show('home'));
   expect(await page.evaluate(() => S.screen)).toBe('home');
+  expect(errors).toEqual([]);
+});
+
+test('the MOT tester: his bubble stays up behind your question while there are questions left; not for the last one', async ({ page }) => {
+  const errors = [];
+  await start(page, errors, true);
+  await talk(page);
+  await page.locator(DLG).click();                                     // "Anything else, mate?"
+  for (let asked = 0; asked < 7; asked++) {
+    const buttons = page.locator(DLG + ' button');
+    const choices = await buttons.count();                             // the questions on offer now
+    await buttons.first().click();                                     // ask one
+    await expect(page.locator('.dlg.waiting')).toHaveCount(choices > 1 ? 1 : 0);   // his bubble kept only if there are others left
+    await page.mouse.click(600, 300);                                  // his answer
+  }
+  expect(errors).toEqual([]);
+});
+
+test('the workbench in the garage is empty till the sensor box comes off the car; then the box is on it till it goes back on (Steve)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  const boxDrawn = () => page.evaluate(() => {                         // is the box drawn on the worktop?
+    let drawn = false;
+    const real = benchBoxSmall;
+    benchBoxSmall = () => { drawn = true; real(); };
+    S.screen = 'garage'; render();
+    benchBoxSmall = real;
+    return drawn;
+  });
+  expect(await boxDrawn()).toBe(false);                                 // nothing on it
+  await page.evaluate(() => { S.flags.boxOff = true; });
+  expect(await boxDrawn()).toBe(true);                                  // the box, off the car
+  await page.evaluate(() => { S.flags.fitted = true; });
+  expect(await boxDrawn()).toBe(false);                                 // back on the car
+  expect(errors).toEqual([]);
+});
+
+test('the notebook leads say who said so, not how sure they were (Steve)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { job('codes', 'Read the codes', null); lead('codes', 'x-test', 'Try something', 'Gaz', 'fairly sure', 'home'); S.screen = 'home'; render(); show('notebook'); });
+  const lead = page.locator('.nb .lead', { hasText: 'Try something' });
+  await expect(lead).toContainText('(Gaz)');
+  await expect(lead).not.toContainText('sure');
+  expect(errors).toEqual([]);
+});
+
+test('home soaked from the flat tyre: nearly at the door, he is struck by lightning (a flash, the bolt, a crack), and smokes the rest of the way (Steve)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  const heard = await page.evaluate(() => {
+    const names = [];
+    const real = sfx;
+    sfx = (name, delay) => { names.push(name); real(name, delay); };   // listen for the sounds
+    S.road = { spare: true, walked: false }; S.flags.phoneDead = true;
+    homeSoaked();
+    sfx = real;
+    return names;
+  });
+  expect(heard).toContain('lightning');                                // the crack
+  const flashAt = await page.evaluate(() => {                          // a frame at the strike: the sky lit up white
+    S.screen = 'home'; render();
+    MOMENTS.walkup(WALKUP_STRIKE + 0.01);
+    return IMG32[5 * W + 5] === colour32(C.white);
+  });
+  expect(flashAt).toBe(true);
+  expect(errors).toEqual([]);
+});
+
+test('the fuses: no green row (it is brown), so the green dots of a tested fuse show up (Steve)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors, true);
+  expect(await page.evaluate(() => FUSECOLS.some(([col]) => col.join() === hex('#40a060').join()))).toBe(false);
+  expect(await page.evaluate(() => FUSECOLS[4][0].join())).toBe('122,74,40');                 // brown
+  expect(errors).toEqual([]);
+});
+
+test('on a flat, the phone bounces up and down with a red arrow above it pointing at it (Steve)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  const redAbove = () => page.evaluate(() => {                         // red pixels just above the phone's spot
+    const s = W > 500 ? 2 : 1, [x, y] = phoneIconAt(s);
+    const red = colour32(C.red);
+    let n = 0;
+    for (let py = y - 20 * s; py < y - 4 * s; py++) for (let px = x; px < x + 11 * s; px++) if (IMG32[py * W + px] === red) n++;
+    return n;
+  });
+  await page.evaluate(() => { S.road = { spare: true, walked: false }; S.screen = 'roadside'; render(); });
+  await page.waitForTimeout(400);
+  expect(await page.evaluate(() => brokenDown())).toBe(true);
+  expect(await redAbove()).toBeGreaterThan(5);                         // the arrow
+  await page.evaluate(() => { S.road = null; S.screen = 'home'; render(); });
+  await page.waitForTimeout(200);
+  expect(await redAbove()).toBe(0);                                    // not on a flat: no arrow
+  expect(errors).toEqual([]);
+});
+
+test('each thing is on a shop\'s shelves once only', async ({ page }) => {
+  const errors = [];
+  await start(page, errors, true);
+  const repeats = await page.evaluate(() => {
+    const found = [];                                                  // anything seen twice in one shop
+    const shops = PLACES.map(p => p[0]).filter(name => SHELF_STYLES.includes(placeStyle(name)));   // every shop with shelves
+    for (const shop of shops) {
+      const names = [];
+      for (let s = 0; s < SHELF_SECTIONS; s++) for (const item of sectionStock(shop, s)) if (item) names.push(item[0]);
+      for (const n of names) if (names.indexOf(n) !== names.lastIndexOf(n)) found.push(shop + ': ' + n);
+    }
+    return found.length ? found : shops.length;
+  });
+  expect(repeats).toBeGreaterThan(3);                                  // (a number: the shops checked, none with a repeat)
   expect(errors).toEqual([]);
 });
 
@@ -230,12 +352,12 @@ test('a message with nothing to choose has no OK button: a tap anywhere carries 
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => say('Test', 'Just a message.'));
-  expect(await page.locator('.dlg button').count()).toBe(0);
+  expect(await page.locator(DLG + ' button').count()).toBe(0);
   await page.mouse.click(300, 300);
-  expect(await page.locator('.dlg').count()).toBe(0);
+  expect(await page.locator(DLG).count()).toBe(0);
   await page.evaluate(() => say('Test', 'Pick one.', [{ label: 'One', run() {} }, { label: 'Two', run() {} }]));
   await page.mouse.click(1100, 850);
-  expect(await page.locator('.dlg').count()).toBe(0);
+  expect(await page.locator(DLG).count()).toBe(0);
   expect(errors).toEqual([]);
 });
 
@@ -312,13 +434,30 @@ test('the parts boxes: look down into them and rummage with the mouse', async ({
   await page.evaluate(() => { S.screen = 'garage'; render(); });
   await tap(page, 'partsbox'); await idle(page);
   expect(await page.evaluate(() => S.screen)).toBe('partsbox');
-  const before = await page.evaluate(() => PILE.map(j => j.x + ',' + j.y).join(' '));
+  // nothing lies on top of anything else: each thing has a spot of its own (Steve)
+  const sharing = () => page.evaluate(() => {
+    const used = PILE.flatMap(j => spotsOf(j).map(c => j.box + '-' + c));       // every spot taken
+    return used.length - new Set(used).size;                                    // spots taken twice
+  });
+  expect(await sharing()).toBe(0);
+  // drag one thing: only it moves, and it drops into the nearest free spot
+  const [from, to, others] = await page.evaluate(() => {
+    const j = PILE.find(t => !t.golf);                                           // something to drag
+    let free = null;
+    for (let c = 0; c < SPOTS && !free; c++) if (spotFree(j.box, c, j)) free = spotCentre(j.box, c);   // an empty spot in its box
+    return [[j.x, j.y], free, PILE.filter(t => t !== j).map(t => t.x + ',' + t.y).join(' ')];
+  });
   const box = await page.locator('#stage canvas').boundingBox();
   const at = (x, y) => [box.x + x / 480 * box.width, box.y + y / 270 * box.height];
-  await page.mouse.move(...at(80, 80)); await page.mouse.down();
-  for (let k = 1; k <= 20; k++) await page.mouse.move(...at(80 + k * 6, 80 + k * 7));
+  await page.mouse.move(...at(...from)); await page.mouse.down();
+  for (let k = 1; k <= 10; k++) await page.mouse.move(...at(from[0] + (to[0] - from[0]) * k / 10, from[1] + (to[1] - from[1]) * k / 10));
   await page.mouse.up();
-  expect(await page.evaluate(() => PILE.map(j => j.x + ',' + j.y).join(' '))).not.toBe(before);
+  await idle(page);
+  const moved = await page.evaluate(([x, y]) => { const j = thingAt(x, y); return j ? [j.x, j.y] : null; }, to);
+  expect(moved).toEqual(to);                                                    // it's in the empty spot now
+  expect(await page.evaluate(n => PILE.filter(t => !(t.x === n[0] && t.y === n[1])).map(t => t.x + ',' + t.y).join(' '), to)).toBe(others);   // nothing else moved with it
+  expect(await sharing()).toBe(0);
+  await ok(page);                                                               // (in case a tap said what something was)
   const kinds = () => page.evaluate(() => PILE.map(j => j.k).join(','));
   const today = await kinds();
   await page.evaluate(() => { S.day += 1; render(); });                 // the next day: a fresh, different heap
@@ -339,7 +478,7 @@ test('look under the garage things any time: black without a light, lit with the
   await page.evaluate(() => { S.flags.torchLit = true; render(); });
   await tap(page, 'act:search:the tool chest'); await idle(page);        // he walks over and gets down
   expect(await page.evaluate(() => [S.screen, !!UNDER_LIT])).toEqual(['lookunder', true]);   // lit: aim the beam about
-  expect(await page.locator('.dlg').count()).toBe(0);
+  expect(await page.locator(DLG).count()).toBe(0);
   await page.evaluate(() => { BEAM = { x: 400, y: 250 }; act('underlook:0'); });   // the dust, with the beam elsewhere: too dark to see
   expect(await dialogText(page)).toContain('Too dark');
   await ok(page);
@@ -406,7 +545,7 @@ test('your wife: she wants it scrapped, then on the third time she says somethin
   for (let k = 0; k < 3; k++) { await tap(page, 'act:wife'); said.push(await dialogText(page)); await ok(page); }
   expect(said[0]).toMatch(/scrap|Fiesta|Micra|wedding/i);
   expect(said[2]).toMatch(/handbook|codes|hammer|fuses|1234|tea/);
-  await expect(page.locator('.dlg')).toHaveCount(0);
+  await expect(page.locator(DLG)).toHaveCount(0);
   expect(errors).toEqual([]);
 });
 
@@ -508,8 +647,11 @@ test('branch 1 can be played from the red light to the end', async ({ page }) =>
   await tap(page, 'act:takeTorch'); await ok(page);
   expect(await page.locator('.hs[data-go="act:takeTorch"]').count()).toBe(0);             // taken: not in the drawer any more
   await page.evaluate(() => { S.screen = 'home'; S.place = null; render(); });
-  await goRoom(page); await act(page, 'Look for batteries');
-  expect(await page.evaluate(() => STILL && STILL.name)).toBe('torch');   // the kitchen drawer's batteries go in: Steve's painting
+  await goRoom(page);
+  await expect(page.locator('.acts button', { hasText: 'batteries' })).toHaveCount(0);   // no batteries in the kitchen drawer (Steve)
+  expect(await page.evaluate(() => S.jobs.flatMap(j => j.leads).find(l => l.id === 'batteries').go)).toBe('place:Pound Shop');   // the lead sends you to a shop
+  await page.evaluate(() => { S.bought = Object.assign(S.bought || {}, { Batteries: { kind: 'box', n: 1 } }); useBoughtBatteries(); });   // AAs from the shop
+  expect(await page.evaluate(() => STILL && STILL.name)).toBe('torch');   // the batteries go in: Steve's painting
   await ok(page);
   await garage(page);
   await garageTap(page, 'Search under the tool chest');
@@ -534,7 +676,7 @@ test('branch 1 can be played from the red light to the end', async ({ page }) =>
   for (let i = 0; i < 10 && !(await page.evaluate(() => !!S.inv['part-p4l'])); i++) {
     if (await tryDoor(page)) {                                                      // open: go in and talk
       await talk(page);
-      const pay = page.locator('.dlg button', { hasText: 'Pay £31.50' });
+      const pay = page.locator(DLG + ' button', { hasText: 'Pay £31.50' });
       if (await pay.count()) { await pay.click(); await ok(page); continue; }
       await ok(page);
     }
@@ -574,7 +716,7 @@ test('branch 1 can be played from the red light to the end', async ({ page }) =>
   expect(await page.evaluate(() => [S.flags.fits, S.flags.fittedPart])).toEqual([true, 'part-p4l']);
   await tap(page, 'act:stubmenu'); await choose(page, 'pliers'); await ok(page);   // the snapped screw's stub, out with the pliers from the drawers
   expect(await flag(page, 'stubOut')).toBe(true);
-  await page.evaluate(() => { S.flags.screw3 = true; finishJob('screw3', 'from the jar'); });   // the third screw from the jar (its own test)
+  await page.evaluate(() => { S.flags.screw3 = true; finishJob('screw3', 'from the jar'); });   // the fourth screw from the jar (its own test)
 
   // fit it and start the car: the red light goes off… and the ABS light comes on
   await garage(page, 'Under the car'); await tap(page, 'underZoom');
@@ -625,8 +767,8 @@ test('a spanner set off the Hardware Shop shelf has a 10: the job is done, and t
   await page.evaluate(() => { S.flags.codes = true; S.flags.sensorJob = true; S.flags.tenKnown = true; job('sensor-off', 'Get the old sensor off', 'light'); needTen('Bolt 1'); });
   await ok(page);
   await page.evaluate(() => { HUNCHES.ten(); });                              // the hunch: a set from the Hardware Shop
-  expect(await page.evaluate(() => sectionStock('Hardware Shop', 0)[0][0])).toBe('Spanner set');   // it's on their shelf
-  await page.evaluate(() => { S.place = 'Hardware Shop'; S.screen = 'place'; S.inside = true; S.basket = [{ place: 'Hardware Shop', slot: '0-0', name: 'Spanner set', price: 14.99, kind: 'spanners' }]; act('checkout'); });
+  expect(await page.evaluate(() => sectionStock('Hardware Shop', 0)[1][0])).toBe('Spanner set');   // it's on their shelf
+  await page.evaluate(() => { S.place = 'Hardware Shop'; S.screen = 'place'; S.inside = true; S.basket = [{ place: 'Hardware Shop', slot: '0-1', name: 'Spanner set', price: 14.99, kind: 'spanners' }]; act('checkout'); });
   expect(await dialogText(page)).toContain('The spanner set: every size, even the 10');
   await ok(page);
   expect(await page.evaluate(() => [findJob('ten').status, haveTen(), tenTool(), leadOpen('ten-hardware'), storeList().some(r => r[0] === 'Spanner set')])).toEqual(['done', true, 'spanner', false, true]);
@@ -658,7 +800,7 @@ test('the bolts and the nut under the car are all 10s: no 10 mm socket, no 10 mm
   await ok(page);
   expect(await page.evaluate(() => [leadOpen('ten-drawer'), leadOpen('ten-spanner'), wifeTip().includes('socket set')])).toEqual([false, false, true]);
   // a set off a tool shop's shelf: job done, and it sits on the garage shelf
-  await page.evaluate(() => { S.place = 'Tool Shop'; S.screen = 'place'; S.inside = true; S.basket = [{ place: 'Tool Shop', slot: '0-6', name: sectionStock('Tool Shop', 0)[6][0], price: 24.99, kind: 'box' }]; act('checkout'); });
+  await page.evaluate(() => { S.place = 'Tool Shop'; S.screen = 'place'; S.inside = true; S.basket = [{ place: 'Tool Shop', slot: '1-5', name: sectionStock('Tool Shop', 1)[5][0], price: 24.99, kind: 'box' }]; act('checkout'); });
   expect(await dialogText(page)).toContain('even the 10');
   await ok(page);
   expect(await page.evaluate(() => [findJob('ten').status, haveTen(), storeList().some(r => r[0] === 'Socket set')])).toEqual(['done', true, true]);
@@ -672,8 +814,8 @@ test('not knowing the size: try your sockets and spanners on the bolt; too small
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.flags.codes = true; S.flags.sensorJob = true; job('sensor-off', 'Get the old sensor off', 'light'); S.screen = 'underZoom'; render(); });
-  const buttons = () => page.locator('.dlg button').allInnerTexts();
-  const press = async words => { await idle(page); await page.locator('.dlg button').filter({ hasText: new RegExp('^' + words + '$') }).click(); };
+  const buttons = () => page.locator(DLG + ' button').allInnerTexts();
+  const press = async words => { await idle(page); await page.locator(DLG + ' button').filter({ hasText: new RegExp('^' + words + '$') }).click(); };
   await tap(page, 'act:bolt1');
   expect(await dialogText(page)).toContain('No idea');
   await press('Try a socket');
@@ -692,7 +834,7 @@ test('not knowing the size: try your sockets and spanners on the bolt; too small
   expect(await page.evaluate(() => [!!findJob('ten'), !!S.flags.tenKnown])).toEqual([false, false]);
   await press('11');                                                       // 9 too small, 11 too big…
   expect(await dialogText(page)).toContain("So it's a 10");
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await dialogText(page)).toContain('full socket set');            // …and you've every size but the 10
   await ok(page);
   expect(await page.evaluate(() => [findJob('ten').status, !!S.flags.tenKnown, !!S.flags.b1])).toEqual(['open', true, false]);
@@ -748,14 +890,14 @@ test('a big moment plays before its message: the nut drops and rolls away, then 
   await page.evaluate(() => { S.flags.codes = true; S.flags.sensorJob = true; S.bought = { 'Socket set': { kind: 'box', n: 1 } }; job('sensor-off', 'Get the old sensor off', 'light'); S.screen = 'underZoom'; render(); });
   await tap(page, 'act:nut3');
   expect(await page.evaluate(() => [ANIM && ANIM.kind, STILL])).toEqual(['nutDrop', null]);
-  expect(await page.locator('.dlg').count()).toBe(0);                  // the message waits…
+  expect(await page.locator(DLG).count()).toBe(0);                  // the message waits…
   await page.waitForFunction(() => STILL && STILL.name === 'nut');     // …the painting, once the nut's off the screen…
   await page.locator('#stage').click();                                // (a tap doesn't skip it)
   expect(await page.evaluate(() => STILL && STILL.name)).toBe('nut');
-  expect(await page.locator('.dlg').count()).toBe(0);
+  expect(await page.locator(DLG).count()).toBe(0);
   await idle(page);
   expect(await page.evaluate(() => S.screen)).toBe('underZoom');       // …then on under the car
-  expect(await page.locator('.dlg').count()).toBe(1);                  // …until the nut has rolled away
+  expect(await page.locator(DLG).count()).toBe(1);                  // …until the nut has rolled away
   expect(errors).toEqual([]);
 });
 
@@ -781,7 +923,7 @@ test('losing it waits its turn: in the middle of something, that finishes first,
   await act(page, 'Pull');                                              // this tips you over…
   expect(await page.evaluate(() => [ANIM && ANIM.kind, S.screen])).toEqual(['benchPull', 'bench']);   // …but it finishes first
   expect(await dialogText(page)).toContain('With a lot of wiggling');
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   await page.waitForFunction(() => S.screen === 'rage');                // then he loses it
   await ok(page); await ok(page);
   expect(await page.evaluate(() => [S.screen, S.anger])).toEqual(['bench', 40]);   // and you're back where you were
@@ -833,11 +975,11 @@ test('in a shop you walk to the shopkeeper and they answer in a speech bubble wi
   expect(await page.evaluate(() => S.inside)).toBe(false);             // the shop front first
   await page.locator('.hs[data-go="act:enter"]').click(); await idle(page);
   expect(await page.evaluate(() => S.inside)).toBe(true);
-  expect(await page.locator('.dlg').count()).toBe(0);                  // nobody talks until you go to them
+  expect(await page.locator(DLG).count()).toBe(0);                  // nobody talks until you go to them
   await page.locator('.hs[data-go="act:talk"]').click();
   expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('walk');
   await idle(page);
-  const bubble = page.locator('.dlg.bubble');
+  const bubble = page.locator(DLG + '.bubble');
   await expect(bubble).toBeVisible();
   const arrow = await bubble.evaluate(el => getComputedStyle(el, '::after').borderTopWidth);
   expect(parseFloat(arrow)).toBeGreaterThan(10);
@@ -856,11 +998,11 @@ test('shop shelves: along the left wall in sections; arrows move along; things g
   expect(await page.evaluate(() => S.shelfz)).toBe(1);
   await tap(page, 'act:shelfgo:-1');
   expect(await page.evaluate(() => S.shelfz)).toBe(0);
-  await tap(page, 'act:shelfitem:0:0');                                // into the basket…
-  await tap(page, 'act:shelfitem:0:1');
-  await tap(page, 'act:shelfitem:0:1');                                // …and one put back
+  await tap(page, 'act:shelfitem:0:1');                                // into the basket…
+  await tap(page, 'act:shelfitem:0:3');
+  await tap(page, 'act:shelfitem:0:3');                                // …and one put back
   await expect(page.locator('.basket')).toContainText('1 thing');
-  const [name, price] = await page.evaluate(() => sectionStock(S.place, 0)[0]);
+  const [name, price] = await page.evaluate(() => sectionStock(S.place, 0)[1]);
   const money = await page.evaluate(() => S.money);
   await goBack(page);
   await tap(page, 'act:checkout');
@@ -881,7 +1023,7 @@ test('going to bed: it goes dark, black, then morning, before the message', asyn
   await start(page, errors);
   await sleep(page);
   await page.waitForFunction(() => ANIM && ANIM.kind === 'night');      // he walks to the bed, then night falls
-  await expect(page.locator('.dlg')).toHaveCount(0);                   // the message waits
+  await expect(page.locator(DLG)).toHaveCount(0);                   // the message waits
   expect(await dialogText(page)).toContain('morning');
   expect(errors).toEqual([]);
 });
@@ -913,7 +1055,7 @@ test('the pub: open in the evening; sit at the bar, pick a beer; the two regular
   await tap(page, 'act:enter'); await idle(page);
   const [money, anger] = await page.evaluate(() => [S.money, S.anger]);
   await tap(page, 'act:talk');
-  for (const beer of ['Hazy DIPA', 'Cider', 'Lager', 'Bitter']) await expect(page.locator('.dlg button', { hasText: beer })).toHaveCount(1);
+  for (const beer of ['Hazy DIPA', 'Cider', 'Lager', 'Bitter']) await expect(page.locator(DLG + ' button', { hasText: beer })).toHaveCount(1);
   await choose(page, 'Bitter');
   expect(await page.evaluate(() => S.money)).toBeCloseTo(money - 4.2, 2);
   expect(await page.evaluate(() => S.anger)).toBeLessThan(anger);
@@ -998,10 +1140,9 @@ test('at night the wife wears her nightie, asks you to bed and follows you there
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 20 * 60; });
-  await goRoom(page);
-  await tap(page, 'act:wife');
+  await goRoom(page);                                                    // in the room after 7: she comes to the door by herself (Steve, v147), no need to tap her
   expect(await dialogText(page)).toContain('bed');
-  await ok(page);
+  await choose(page, 'Not yet');                                         // not yet: then tap the bed yourself, and she follows you (her "Go to bed" sends you straight off to sleep)
   const before = await page.evaluate(() => Math.hypot(WIFE.pos[0] - BEDSIDE[0], WIFE.pos[1] - BEDSIDE[1]));
   await tap(page, 'act:bed');
   await page.waitForTimeout(1500);
@@ -1021,7 +1162,7 @@ test('at night the wife wears her nightie, asks you to bed and follows you there
 async function lagers(page, n) {
   for (let k = 0; k < n; k++) {
     await tap(page, 'act:talk');
-    await page.locator('.dlg button', { hasText: 'Lager' }).click();
+    await page.locator(DLG + ' button', { hasText: 'Lager' }).click();
     if (k < n - 1) await ok(page);
   }
 }
@@ -1075,20 +1216,20 @@ test('more than three drinks: off your stool, thrown out, sick, the wife fetches
   // the fourth: the bar tilts…
   await lagers(page, 1);
   expect(await dialogText(page)).toContain('tilt');
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   // …off the stool and onto the floor; the barman throws you out
   expect(await dialogText(page)).toContain('Out.');
   expect(await page.evaluate(() => [S.flags.pubSat, S.flags.pubFloor])).toEqual([false, true]);
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   // outside: sick in the gutter (the puddle stays)
   expect(await dialogText(page)).toContain('sick in the gutter');
   expect(await page.evaluate(() => [S.inside, S.flags.sick === S.day, isDrunk()])).toEqual([false, true, true]);
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   // her car turns up, she gets out, in her dress: NOT AGAIN, GET IN!
   await page.waitForFunction(() => ANIM && ANIM.kind === 'pubfetch');
   expect(await dialogText(page)).toContain('NOT AGAIN, GET IN!');
   expect(await page.evaluate(() => [S.flags.pickup === S.day, DIALOG.at !== null])).toEqual([true, true]);
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   await page.waitForFunction(() => ANIM && ANIM.kind === 'publeave');      // you both leave in hers
   // home: she walks in; all he can do is follow her in
   expect(await dialogText(page)).toContain('car keys');
@@ -1102,7 +1243,7 @@ test('more than three drinks: off your stool, thrown out, sick, the wife fetches
   // in the house: halfway across the room, and down on the carpet asleep
   expect(await dialogText(page)).toContain('fold up on the carpet');
   expect(await page.evaluate(() => [S.screen, S.flags.onFloor, S.spot.room.join() === COLLAPSE_AT.join(), isBedtime()])).toEqual(['room', true, true, true]);   // evening: she's in her nightie
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await dialogText(page)).toContain('face down on the carpet');
   await ok(page);
   expect(await page.evaluate(() => [isDrunk(), !!S.flags.onFloor, S.mins])).toEqual([false, false, 8 * 60]);
@@ -1140,7 +1281,7 @@ test('a drink or three, and the key will not go in the car door: it wobbles abou
   await tap(page, 'act:leave'); await idle(page);
   await tap(page, 'city');
   expect(await dialogText(page)).toContain('had a drink');                // a taxi, or drive anyway
-  await page.locator('.dlg button', { hasText: 'Drive anyway' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Drive anyway' }).click();
   await idle(page);
   expect(await page.evaluate(() => [S.screen, KEY.drinks])).toEqual(['keyhole', 2]);
   // aim well away from the lock and tap: a scratch, still at the door
@@ -1155,11 +1296,11 @@ test('a drink or three, and the key will not go in the car door: it wobbles abou
   for (let k = 0; k < 1000; k++) {
     const near = await page.evaluate(() => Math.hypot(KEY.pos[0] - KEYHOLE[0], KEY.pos[1] - KEYHOLE[1]) <= KEY_FIT - 1);
     if (near) await page.mouse.click(...at(300, 150));
-    if (await page.locator('.dlg').count()) break;                     // in: it says so (a miss just scratches: keep trying)
+    if (await page.locator(DLG).count()) break;                     // in: it says so (a miss just scratches: keep trying)
     await page.waitForTimeout(20);
   }
   expect(await dialogText(page)).toContain('It goes in at last');
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await dialogText(page)).toContain('Blue lights');
   await ok(page);
   expect(await page.evaluate(() => S.screen)).toBe('breath');
@@ -1201,11 +1342,11 @@ test('driving off after a drink, the police breath test you: hold to blow; one d
   await blow(page, 900);
   expect(await page.evaluate(() => [BREATH.lit, BREATH.beeped])).toEqual([10, true]);
   expect(await dialogText(page)).toContain('do it again');
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   await blow(page, 900);
   expect(await dialogText(page)).toContain('£300 fixed penalty');
   expect(await page.evaluate(() => [BREATH.ticket, S.money, !!S.fine, !!findJob('fine')])).toEqual([true, money, true, true]);   // it comes in the post
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await dialogText(page)).toContain('long walk home');
   await ok(page);
   expect(await page.evaluate(() => [S.screen, isDrunk()])).toEqual(['home', true]);
@@ -1220,20 +1361,20 @@ test('at the pub the wife rings: answer and she talks from the phone at your ear
   await tap(page, 'act:enter'); await idle(page);
   // it rings: the phone glows and rattles (no message box); tap it to answer
   await page.waitForFunction(() => CALL && CALL.who === 'The wife');
-  await expect(page.locator('.dlg')).toHaveCount(0);
+  await expect(page.locator(DLG)).toHaveCount(0);
   const still = await page.evaluate(() => { const c = document.querySelector('#c'); return c.toDataURL(); });
   await page.waitForTimeout(120);
   expect(await page.evaluate(() => document.querySelector('#c').toDataURL())).not.toBe(still);   // it's moving
   await page.click('.go[data-go="phone"]');
   expect(await dialogText(page)).toContain('Are you at the pub again?');
   expect(await page.evaluate(() => [ON_PHONE, DIALOG.at !== null, DIALOG.title])).toEqual([true, true, 'The wife']);
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await page.evaluate(() => ON_PHONE)).toBe(false);
   // only once a day
   await tap(page, 'act:leave'); await idle(page);
   await tap(page, 'act:enter'); await idle(page);
   await page.waitForTimeout(800);
-  await expect(page.locator('.dlg')).toHaveCount(0);
+  await expect(page.locator(DLG)).toHaveCount(0);
   // the next day she rings again: leave it ringing
   await page.evaluate(() => { S.day += 1; S.mins = 18 * 60; });
   await tap(page, 'act:leave'); await idle(page);
@@ -1384,7 +1525,7 @@ test('kick both headlights in: each shows cracked wherever you see the car, and 
   expect(await lampsOn('home')).toBe(1);
   expect(await lampsOn('garage')).toBe(1);
   const oneKicked = await nightLit();
-  expect(new Set(oneKicked)).toEqual(new Set(['true,false', 'true,true']));   // left flickers, right always on (turned along the street, the left one is drawn second)
+  expect(new Set(oneKicked)).toEqual(new Set(['false,true', 'true,true']));   // left flickers, right always on (turned along the street the car's left is the drawing's left, drawn first: v147)
   await page.evaluate(() => { anger(100); render(); }); await ok(page);   // the second: the right one too
   expect(await page.evaluate(() => kickedLamps())).toEqual({ left: true, right: true });
   expect(await lampsOn('home')).toBe(2);
@@ -1408,12 +1549,12 @@ test('kick both headlights in: each shows cracked wherever you see the car, and 
   expect(errors).toEqual([]);
 });
 
-test('the same headlight is smashed wherever you see the car: kick the left one and it is on your left as you face the front, on the drive, outside a shop, on the town map and at Mill Lane', async ({ page }) => {
+test('the same headlight is smashed wherever you see the car: kick the left one (the car\'s left) and it is on your right as you face the front, on the drive, outside a shop, on the town map and at Mill Lane, as under the bonnet (Steve)', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { anger(100); render(); }); await ok(page);   // the first kick: the left one
   expect(await page.evaluate(() => kickedLamps())).toEqual({ left: true, right: false });
-  // On this screen: is the smashed lamp left of the whole one, on screen? (the car faces us, so your left is the screen's left)
+  // On this screen: is the smashed lamp left of the whole one, on screen? (it shouldn't be: the car's left is on your right as you face it)
   const smashedOnLeft = setUp => page.evaluate(js => {
     DIALOG = null;
     new Function(js)();                                                   // go there
@@ -1424,14 +1565,14 @@ test('the same headlight is smashed wherever you see the car: kick the left one 
     const whole = OUR_LAMPS.filter(l => !l.cracked).sort((a, b) => gap(a) - gap(b))[0];   // its other headlight: the whole one nearest it (not the wife's car's)
     return middle(smashed) < middle(whole);
   }, setUp);
-  expect(await smashedOnLeft("S.place = null; S.screen = 'home';")).toBe(true);                               // on the drive
-  expect(await smashedOnLeft("S.place = 'Tool Shop'; S.inside = false; S.screen = 'place';")).toBe(true);      // outside a shop
-  expect(await smashedOnLeft("S.place = 'Tool Shop'; S.screen = 'city';")).toBe(true);                         // on the town map
-  expect(await smashedOnLeft("S.road = { spare: false, walked: false }; S.screen = 'roadside';")).toBe(true);   // at Mill Lane
+  expect(await smashedOnLeft("S.place = null; S.screen = 'home';")).toBe(false);                               // on the drive
+  expect(await smashedOnLeft("S.place = 'Tool Shop'; S.inside = false; S.screen = 'place';")).toBe(false);      // outside a shop
+  expect(await smashedOnLeft("S.place = 'Tool Shop'; S.screen = 'city';")).toBe(false);                         // on the town map
+  expect(await smashedOnLeft("S.road = { spare: false, walked: false }; S.screen = 'roadside';")).toBe(false);   // at Mill Lane
   expect(errors).toEqual([]);
 });
 
-test('kicks take turns: the left headlight, then (mirrored) the right, then the left again once it is fixed; a wrong-side spare waits on the shelf', async ({ page }) => {
+test('kicks take turns: the left headlight (mirrored), then the right, then the left again once it is fixed; a wrong-side spare waits on the shelf', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   const kick = async () => {
@@ -1441,8 +1582,8 @@ test('kicks take turns: the left headlight, then (mirrored) the right, then the 
     await ok(page);
     return seen;
   };
-  expect(await kick()).toEqual([false, '']);                            // kick 1: the left, from the left
-  expect(await kick()).toEqual([true, 'scaleX(-1)']);                   // kick 2: the right, the scene mirrored
+  expect(await kick()).toEqual([true, 'scaleX(-1)']);                   // kick 1: the car's left, the scene mirrored (facing the car it's on your right)
+  expect(await kick()).toEqual([false, '']);                            // kick 2: the car's right, the plain way round
   expect(await page.evaluate(() => kickedLamps())).toEqual({ left: true, right: true });
   // a right one in the post while the left is smashed too: fit it, then try another right one for the left… it goes back on the shelf
   await page.evaluate(() => { openParcel('headlight-bay'); openParcel('headlight-bay'); DIALOG = null; QUEUE.length = 0; S.screen = 'bonnet'; render(); });
@@ -1456,9 +1597,9 @@ test('kicks take turns: the left headlight, then (mirrored) the right, then the 
   await page.evaluate(() => { addLamp('left'); render(); });
   await tap(page, 'act:lamp:left'); await ok(page);
   expect(await page.evaluate(() => kickedLamps())).toEqual({ left: false, right: false });
-  expect(await kick()).toEqual([false, '']);                            // kick 3: the left again
+  expect(await kick()).toEqual([true, 'scaleX(-1)']);                   // kick 3: the left again
   expect(await page.evaluate(() => [kickedLamps(), findJob('broke-headlight').status])).toEqual([{ left: true, right: false }, 'open']);
-  expect(await kick()).toEqual([true, 'scaleX(-1)']);                   // kick 4: the right, and the spare on the shelf fits it
+  expect(await kick()).toEqual([false, '']);                            // kick 4: the right, and the spare on the shelf fits it
   await page.evaluate(() => { S.screen = 'bonnet'; render(); });
   await tap(page, 'act:lamp:right'); await ok(page);
   expect(await page.evaluate(() => [kickedLamps().right, S.lamps.right])).toEqual([false, 0]);
@@ -1671,7 +1812,7 @@ test('the post office: ten in the queue and it never moves; the roadworks make y
   // so: drive over the evening before (no roadworks then), sleep in the car, wake first in the queue
   await page.evaluate(() => { S.mins = 20 * 60; S.screen = 'home'; S.place = null; render(); });
   await goPlace(page, 'Post Office'); await idle(page);
-  expect(await page.locator('.dlg').count()).toBe(0);                  // no jam in the evening
+  expect(await page.locator(DLG).count()).toBe(0);                  // no jam in the evening
   const day = await page.evaluate(() => S.day);
   await act(page, 'Sleep in the car till morning');
   expect(await dialogText(page)).toContain("You're first");
@@ -1721,7 +1862,7 @@ test('the post office queue outside: it grows from 6am; in it before 9, you go i
   await arrive(11 * 60);
   await tap(page, 'act:enter');
   await page.waitForFunction(() => STILL && STILL.name === 'postoffice');   // Steve's painting of you at the back of the queue…
-  expect(await page.locator('.dlg').count()).toBe(0);                  // …before the message
+  expect(await page.locator(DLG).count()).toBe(0);                  // …before the message
   expect(await dialogText(page)).toContain('Ten people');
   await ok(page);
   expect(await page.evaluate(() => [S.inside, postFirst()])).toEqual([true, false]);
@@ -2016,14 +2157,14 @@ test('tap the shopkeeper: a flat close-up of him at the counter, where he talks 
   await goPlace(page, 'Hardware Shop');
   await talk(page);                                                     // walk over and talk: up to the counter
   expect(await page.evaluate(() => atCounter())).toBe(true);
-  await expect(page.locator('.dlg.bubble')).toBeVisible();              // he talks in a speech bubble…
+  await expect(page.locator(DLG + '.bubble')).toBeVisible();              // he talks in a speech bubble…
   const [bx, by] = await page.evaluate(() => keeperHead());
   expect([bx, by]).toEqual(await page.evaluate(() => counterKeeperHead()));   // …from his head in the close-up
   await ok(page);
   await expect(page.locator('.hs[data-go="act:checkout"]')).toHaveCount(1);   // the till is on the counter
   await expect(page.locator('.hs[data-go="act:shelfzoom:0"]')).toHaveCount(0); // the shelves aren't in view
   await tap(page, 'act:talk');                                          // talk again, right there
-  await expect(page.locator('.dlg')).toHaveCount(1);
+  await expect(page.locator(DLG)).toHaveCount(1);
   await ok(page);
   await goBack(page);
   expect(await page.evaluate(() => atCounter())).toBe(false);
@@ -2053,9 +2194,9 @@ test('the scrap yard is by appointment only: the number on the gate goes in your
   await page.locator('[data-act="ring:Yard"]').click();                   // ring them from the phone
   const offer = await dialogText(page);
   expect(offer).toContain('Two-hour slots');
-  await expect(page.locator('.dlg button', { hasText: 'Book today 11:00–13:00' })).toHaveCount(1);
-  await expect(page.locator('.dlg button', { hasText: 'Book tomorrow 09:00–11:00' })).toHaveCount(1);
-  await expect(page.locator('.dlg button', { hasText: 'Book tomorrow 14:00–16:00' })).toHaveCount(1);
+  await expect(page.locator(DLG + ' button', { hasText: 'Book today 11:00–13:00' })).toHaveCount(1);
+  await expect(page.locator(DLG + ' button', { hasText: 'Book tomorrow 09:00–11:00' })).toHaveCount(1);
+  await expect(page.locator(DLG + ' button', { hasText: 'Book tomorrow 14:00–16:00' })).toHaveCount(1);
   await choose(page, 'Book today 11:00–13:00');
   expect(await page.evaluate(() => S.yardSlot)).toEqual(await page.evaluate(() => ({ day: S.day, from: 11 * 60 })));
   expect(await page.evaluate(() => JSON.stringify(findJob('yard').notes))).toContain('11:00–13:00');
@@ -2134,7 +2275,13 @@ test('the diagnostic port close up: Gaz\'s round plug and the MegaMart lorry plu
   await ok(page);
   expect(await page.evaluate(() => S.anger)).toBeGreaterThan(anger);
   expect(await page.evaluate(() => [S.flags['tried-reader-old'], S.flags['tried-reader-cheap']])).toEqual([true, true]);
-  expect(await page.evaluate(() => [!!S.inv['reader-old'], !!S.inv['reader-cheap'], S.junked])).toEqual([false, false, ['reader-old', 'reader-cheap']]);   // no good: in the parts box
+  expect(await page.evaluate(() => [!!S.inv['reader-old'], !!S.inv['reader-cheap'], (S.junked || []).length])).toEqual([true, true, 0]);   // no good, but you keep them (Steve)
+  for (const id of ['reader-old', 'reader-cheap']) await expect(page.locator(`.hs[data-go="act:tryplug:${id}"]`)).toHaveCount(1);   // still there to try again, like the phone chargers
+  const crossBefore = await page.evaluate(() => S.anger);
+  await tap(page, 'act:tryplug:reader-old');                           // tried again: the same answer, and no crosser (you knew)
+  expect(await dialogText(page)).toContain('1994');
+  await ok(page);
+  expect(await page.evaluate(() => S.anger)).toBe(crossBefore);
   expect(await page.evaluate(() => leadOpen('ebuy-reader'))).toBe(true);   // the MegaMart one sends you to eBuy
   expect(await page.evaluate(() => S.screen)).toBe('port');           // the wrong ones drop back: still at the port
   await tap(page, 'act:tryplug:reader-good');                          // the key's at 0: it fits, but nothing wakes up
@@ -2195,7 +2342,7 @@ test('the panel under the dashboard unscrews to show the ECU, covered in sticker
   await goBack(page);
   expect(await page.evaluate(() => S.screen)).toBe('dash');
   await tap(page, 'act:ecu');                                          // the second time: straight in, no screws
-  expect(await page.locator('.dlg').count()).toBe(0);
+  expect(await page.locator(DLG).count()).toBe(0);
   expect(await page.evaluate(() => S.screen)).toBe('ecu');
   expect(errors).toEqual([]);
 });
@@ -2214,8 +2361,11 @@ test('check every fuse: F23 looks fine but you need the multimeter; its 23A batt
   await tap(page, 'act:drawer:5');
   await tap(page, 'act:meter');                                            // tap the multimeter in the drawer
   expect(await dialogText(page)).toContain('23A');
+  expect(await dialogText(page)).toContain('garage shelf');               // found: it goes on the garage shelf (Steve)
   await ok(page);
   expect(await page.evaluate(() => ['bat-pound', 'bat-hardware', 'bat-online'].map(leadOpen))).toEqual([true, true, true]);
+  await expect(page.locator('.hs[data-go="act:meter"]')).toHaveCount(0);   // not in the drawer now…
+  expect(await page.evaluate(() => storeList().some(r => r[0] === METER_NAME))).toBe(true);   // …on the shelf, flat battery and all
   await page.evaluate(() => { S.screen = 'fuseZoom'; render(); });
   await act(page, 'Check every fuse');
   expect(await dialogText(page)).toContain('flat');
@@ -2241,7 +2391,7 @@ test('check every fuse: F23 looks fine but you need the multimeter; its 23A batt
   expect(await dialogText(page)).toContain('It beeps');
   await ok(page);
   expect(await page.evaluate(() => [findJob('meter-battery').status, S.flags.meterOK])).toEqual(['done', true]);
-  // it works: out of the drawer, and onto the garage shelf
+  // it works, on the garage shelf
   await page.evaluate(() => { S.screen = 'toolbox'; S.drawer = 5; render(); });
   await expect(page.locator('.hs[data-go="act:meter"]')).toHaveCount(0);
   await page.evaluate(() => { S.screen = 'stores'; render(); });
@@ -2264,9 +2414,9 @@ test('check every fuse: F23 looks fine but you need the multimeter; its 23A batt
 test('AA batteries off the shop shelf do not fit the multimeter', async ({ page }) => {
   const errors = [];
   await start(page, errors);
-  await page.evaluate(() => { S.flags.meterFlat = true; S.bought = { Batteries: { kind: 'box', n: 1 } }; S.screen = 'toolbox'; render(); });
-  await tap(page, 'act:drawer:5');
-  await tap(page, 'act:meter');                                            // tap the multimeter in the drawer
+  await page.evaluate(() => { S.flags.meterFlat = true; S.bought = { Batteries: { kind: 'box', n: 1 } }; S.screen = 'stores'; render(); });
+  const meterAt = await page.evaluate(() => storeList().findIndex(r => r[0] === METER_NAME));
+  await tap(page, 'act:storelook:' + meterAt);                             // tap the multimeter on the garage shelf (found already)
   expect(await dialogText(page)).toContain('AAs');
   await ok(page);
   expect(errors).toEqual([]);
@@ -2306,7 +2456,7 @@ test('a puncture on the way home: the spare is flat, the phone dies, the walk ho
   await page.click('.ph .recover');
   expect(await dialogText(page)).toContain('Thank you for calling');
   expect(await page.evaluate(() => [DIALOG.body.includes('Where are you'), voicePitch(DIALOG.title)])).toEqual([false, 290]);   // she doesn't ask where you are; a woman's voice
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await dialogText(page)).not.toContain('Mill Lane');            // and you don't say
   await ok(page);                                                       // …and it dies mid-sentence
   await expect(page.locator('.ph')).toContainText('charge it at your computer desk');
@@ -2326,13 +2476,13 @@ test('a puncture on the way home: the spare is flat, the phone dies, the walk ho
   expect(await dialogText(page)).toContain('SOAKED');
   // she's in the garden, in the sun, and doesn't believe it rained
   expect(await page.evaluate(() => [S.screen, wifeSunbathing(), !!DIALOG.at])).toEqual(['garden', true, true]);
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await dialogText(page)).toContain('It rained');                // you
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await dialogText(page)).toContain('NOT rained');               // her
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await dialogText(page)).toContain('A puncture');               // you
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await dialogText(page)).toContain('I\'ll drive you in my car'); // her: she drives you (she won't lend it you)
   expect(await dialogText(page)).not.toContain('Take my car');
   await ok(page);
@@ -2390,9 +2540,9 @@ test('a puncture on the way home: the spare is flat, the phone dies, the walk ho
   await ok(page);
   await tap(page, 'act:roadtyre');                                           // tap the flat tyre: the wheel goes on
   expect(await dialogText(page)).toContain('spare is still flat');
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await dialogText(page)).toContain("Don't go to the pub");       // her last word…
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('liftoff');  // …and off she drives
   await idle(page);
   expect(await page.evaluate(() => [S.screen, S.road, findJob('tyre').status, S.flags.punctured])).toEqual(['roadside', null, 'done', true]);
@@ -2476,7 +2626,7 @@ test('a thicker game box on the manuals shelf: pull it down for the title and a 
   expect(await page.locator('.gamebox .pic').getAttribute('aria-label')).toContain('pirate ship');   // a pirate ship on the front (Steve)
   await expect(page.locator('.book')).toHaveCount(0);                      // it doesn't open like a book
   // what you say doesn't cover the box
-  const box = await page.locator('.gamebox').boundingBox(), words = await page.locator('.dlg').boundingBox();
+  const box = await page.locator('.gamebox').boundingBox(), words = await page.locator(DLG).boundingBox();
   expect(box.y + box.height).toBeLessThanOrEqual(words.y + 1);
   await ok(page);
   await expect(page.locator('.gamebox')).toBeVisible();                    // still looking at it…
@@ -2586,7 +2736,7 @@ test('mend the spare before you ever get a flat: you drive off straight into a p
   await page.evaluate(() => { act('roadspare'); });
   expect(await dialogText(page)).toContain('good spare on');
   expect(await page.evaluate(() => [S.spare, S.road.spareOn])).toEqual(['flat', true]);   // the flat one's in the boot now
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('sparedrive');   // off you go…
   await page.waitForFunction(() => ANIM && ANIM.kind === 'flatdrive');       // …along the lane, bang, and you stop again
   expect(await dialogText(page)).toContain('ANOTHER one');
@@ -2649,9 +2799,9 @@ test('ringing the recovery: her words are in a bubble from the phone, in her voi
   await page.evaluate(() => { S.mins = 10 * 60; puncture(); });
   await ok(page);
   await page.evaluate(() => { window.PITCHES = []; chatter = (n, pitch) => PITCHES.push(pitch); show('phone'); act('recovery'); });
-  await expect(page.locator('.dlg.bubble')).toContainText('number one in the queue');
-  await page.locator('.dlg').click();
-  await expect(page.locator('.dlg.bubble')).toContainText('got a puncture');   // you
+  await expect(page.locator(DLG + '.bubble')).toContainText('number one in the queue');
+  await page.locator(DLG).click();
+  await expect(page.locator(DLG + '.bubble')).toContainText('got a puncture');   // you
   expect(await page.evaluate(() => PITCHES)).toEqual([290, 120]);       // a woman's voice, then yours
   expect(errors).toEqual([]);
 });
@@ -2666,7 +2816,7 @@ test('the recovery call: the battery runs down from 50% to 0%, a bar at a time, 
   await page.click('.ph .recover');
   expect(await page.evaluate(() => [RECOVERY_BARS, BEEPS.length])).toEqual([5, 0]);   // on the line at 50%
   await expect(page.locator('.ph.calling')).toContainText('Fleengrag Car Recovery');
-  for (let k = 0; k < 4; k++) await page.locator('.dlg').click();       // four lines on: 40, 30, 20, 10
+  for (let k = 0; k < 4; k++) await page.locator(DLG).click();       // four lines on: 40, 30, 20, 10
   expect(await page.evaluate(() => [RECOVERY_BARS, BEEPS])).toEqual([1, [4, 3, 2, 1]]);   // falling tones
   await ok(page);                                                        // "policy num—": 0%, red…
   expect(await page.evaluate(() => [RECOVERY_BARS, BEEPS, !!S.flags.phoneDead])).toEqual([0, [4, 3, 2, 1, 0], false]);
@@ -2723,7 +2873,7 @@ test('a torch off a shop shelf: batteries not included; with AAs from the shop i
   await page.evaluate(() => { S.screen = 'garage'; render(); });
   await tap(page, 'act:search:the tool chest'); await idle(page);
   expect(await page.evaluate(() => [S.screen, !!UNDER_LIT])).toEqual(['lookunder', true]);   // lit by the torch, not the phone
-  expect(await page.locator('.dlg').count()).toBe(0);
+  expect(await page.locator(DLG).count()).toBe(0);
   expect(await flag(page, 'phoneTorch')).toBe(false);
   expect(errors).toEqual([]);
 });
@@ -2773,8 +2923,8 @@ test('the "universal" sensor off a parts shop shelf: bought, taken from the gara
   await page.evaluate(() => { S.mins = 10 * 60; S.money = 200; S.bought = { [UNIVERSAL]: { kind: 'box', n: 1 } }; });   // one from before, too
   await goPlace(page, 'Halfords Car Parts');
   await tap(page, 'act:enter');
-  await tap(page, 'act:shelfzoom:0');
-  await tap(page, 'act:shelfitem:0:7');                                // the universal sensor
+  await tap(page, 'act:shelfzoom:1');
+  await tap(page, 'act:shelfitem:1:7');                                // the universal sensor
   await goBack(page);
   await tap(page, 'act:checkout');
   expect(await dialogText(page)).toContain('"Universal" sensor');
@@ -2892,10 +3042,22 @@ test('the job lot sensor with the cut wires fits; solder the old plug on: find t
   expect(await dialogText(page)).toContain('Which goes where');
   await ok(page);
   await expect(page.locator('.hs[data-go="act:wirepick:0"]')).toHaveCount(0);   // locked until you know
-  // TechDocs: the wire colours
+  // TechDocs: the wiring section's been vandalised; it says see Wiring Diagrams Vol. 2, on the manuals shelf (Steve: a book you need)
   await page.evaluate(() => { S.screen = 'pc'; S.app = 'TechDocs'; render(); });
-  await page.locator('button', { hasText: 'Note the wire colours' }).click(); await ok(page);
-  expect(await page.evaluate(() => [S.flags.wireColours, leadOpen('wire-colours')])).toEqual([true, false]);
+  await expect(page.locator('.pc')).toContainText('Wiring Diagrams Vol. 2');
+  await page.locator('button', { hasText: 'Note where to look' }).click();
+  expect(await dialogText(page)).toContain('manuals shelf');
+  await ok(page);
+  expect(await page.evaluate(() => [!!S.flags.wireColours, leadOpen('wire-colours'), leadOpen('wire-book')])).toEqual([false, false, true]);
+  // the book on the shelf: circuit 214, its last page
+  await page.evaluate(() => { S.screen = 'shelf'; render(); });
+  await tap(page, 'act:book:' + await page.evaluate(() => BOOKS.findIndex(b => b[0] === WIRING_BOOK))); await idle(page);
+  await page.locator('.book [data-act="bookpage:1"]').click();
+  await page.locator('.book [data-act="bookpage:1"]').click();
+  expect(await dialogText(page)).toContain('Brown to red');
+  await ok(page);
+  expect(await page.evaluate(() => [S.flags.wireColours, leadOpen('wire-colours'), leadOpen('wire-book')])).toEqual([true, false, false]);
+  await page.evaluate(() => { S.book = null; render(); });
   // back to it: join them wrong first
   await page.evaluate(() => { S.screen = 'solder'; render(); });
   const join = async (k, j) => { await tap(page, 'act:wirepick:' + k); await tap(page, 'act:wirejoin:' + j); };
@@ -2967,18 +3129,19 @@ test('the kick: as the boot hits, Steve\'s painting of it flashes up (never mirr
   await page.waitForFunction(() => ANIM && ANIM.kind === 'still');   // the kick plays, then the still
   const still = page.locator('.still img');
   await expect(still).toHaveAttribute('src', 'stills/kick.webp');
-  await expect(page.locator('.still.mirror')).toHaveCount(0);             // the left headlight: as painted
+  expect(await page.evaluate(() => STILL.mirror)).toBe(true);             // the car's left headlight: the scene mirrored (facing the car it's on your right: v147)…
+  await expect(page.locator('.still.mirror')).toHaveCount(0);             // …but not the painting
   expect(await still.evaluate(img => img.complete && img.naturalWidth > 0)).toBe(true);   // the picture loaded
   expect(await page.evaluate(() => RAGE.done)).toBe(false);               // it's up as the boot hits: the kick isn't over
   await page.waitForFunction(() => ANIM && ANIM.kind === 'rage' && ANIM.part[0] === RAGE_HIT);   // then the rest of the kick plays
-  expect(await page.locator('.dlg').count()).toBe(0);                     // he swears after it, not over it
+  expect(await page.locator(DLG).count()).toBe(0);                     // he swears after it, not over it
   expect(await dialogText(page)).toContain('$%$£$%^%^');
   await expect(page.locator('.still')).toHaveCount(0);                    // gone by then
   await ok(page);
-  await page.evaluate(() => { anger(100); render(); });                  // the next kick: the right headlight, the scene mirrored…
+  await page.evaluate(() => { anger(100); render(); });                  // the next kick: the right headlight, the plain way round
   await page.waitForFunction(() => ANIM && ANIM.kind === 'still');
-  expect(await page.evaluate(() => STILL.mirror)).toBe(true);
-  await expect(page.locator('.still.mirror')).toHaveCount(0);             // …but not the painting
+  expect(await page.evaluate(() => STILL.mirror)).toBe(false);
+  await expect(page.locator('.still.mirror')).toHaveCount(0);             // the painting as painted
   await ok(page);
   expect(errors).toEqual([]);
 });
@@ -3112,13 +3275,13 @@ test('the MOT painting: the first time you talk to the tester, 3 seconds at his 
   await page.waitForFunction(() => ANIM && ANIM.kind === 'look');      // up to his counter (a walk), then at his counter…
   const lookFrom = Date.now();
   expect(await page.evaluate(() => STILL)).toBe(null);
-  expect(await page.locator('.dlg').count()).toBe(0);                   // …his words wait
+  expect(await page.locator(DLG).count()).toBe(0);                   // …his words wait
   await page.waitForFunction(() => STILL && STILL.name === 'mot');      // then the painting…
   expect(Date.now() - lookFrom).toBeGreaterThan(2500);                  // …after about 3 seconds
   expect(await page.locator('.still img').getAttribute('src')).toBe('stills/mot.webp');
   await idle(page);
   expect(await dialogText(page)).toContain('red light on the dashboard');   // then his verdict
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   await page.mouse.click(1100, 850);                                      // tap away from his questions
   await page.locator('.hs[data-go="act:talk"]').click();                // talk to him again: no painting
   expect(await page.evaluate(() => STILL)).toBe(null);
@@ -3132,7 +3295,7 @@ test('the red cog painting: the first time back in the car after the MOT, and th
   await start(page, errors, true);                                          // in the MOT Test Centre, before the verdict
   await page.evaluate(() => { window.NO_COG_STILL = false; });              // (the other tests turn it off)
   await talk(page);
-  await page.locator('.dlg').click();                                       // his verdict: tap to carry on
+  await page.locator(DLG).click();                                       // his verdict: tap to carry on
   await walkOutOfMot(page, false);                                         // out of the door and into the car
   await page.waitForFunction(() => STILL && STILL.name === 'cog');          // back in the car: him eyeing the red light
   await expect(page.locator('.still img')).toHaveAttribute('src', 'stills/cog.webp');
@@ -3177,7 +3340,7 @@ test('the wife at the computer: the first time you walk in with a computer job, 
   await page.evaluate(() => { readCodes('a reader'); DIALOG = null; show('home'); show('room'); });   // the forum's a lead now
   expect(await page.evaluate(() => [PC_WIFE.state, ANIM && ANIM.kind, ANIM && ANIM.dur, STILL])).toEqual(['bent', 'look', 3000, null]);   // bent over the desk, for 3 seconds…
   expect(await page.evaluate(() => S.flags.chairOut)).toBe(true);         // she's pushed the chair aside
-  expect(await page.locator('.dlg').count()).toBe(0);
+  expect(await page.locator(DLG).count()).toBe(0);
   await page.waitForFunction(() => STILL && STILL.name === 'computer');    // …then the painting, shown whole
   await expect(page.locator('.still.whole img')).toHaveAttribute('src', 'stills/computer.webp');
   expect(await page.evaluate(() => PC_WIFE.state)).toBe('stand');          // (standing by the desk underneath it)
@@ -3185,7 +3348,7 @@ test('the wife at the computer: the first time you walk in with a computer job, 
   expect(words).toContain('looking for something to help');
   expect(words).toContain('Reedit');                                      // what's next after the scan: the forum
   expect(await page.evaluate(() => WIFE.pos.join() === PC_WIFE_AT.join())).toBe(true);   // by the desk
-  await page.locator('.dlg').click();
+  await page.locator(DLG).click();
   expect(await page.evaluate(() => PC_WIFE.state)).toBe('back');           // back to her round
   await page.waitForFunction(() => PC_WIFE.state === null);
   await page.evaluate(() => { show('home'); show('room'); });               // out and in again: not again
@@ -3193,8 +3356,9 @@ test('the wife at the computer: the first time you walk in with a computer job, 
   await page.evaluate(() => { job('new-sensor', 'Fit the new sensor', null); lead('new-sensor', 'wire-colours', 'Find out which wire goes where', 'you', 'sure', 'app:TechDocs'); show('home'); show('room'); });
   expect(await page.evaluate(() => PC_WIFE.state)).toBe('bent');           // the soldering's wiring diagram: she's at it again
   await page.waitForFunction(() => STILL && STILL.name === 'computer');
-  expect(await dialogText(page)).toContain('on Weak-a-pedia. It says which wire goes where');
-  await page.locator('.dlg').click();
+  expect(await dialogText(page)).toContain('Wiring Diagrams Volume 2');               // Weak-a-pedia's page is vandalised: the book on your shelf
+  expect(await page.evaluate(() => leadOpen('wire-book'))).toBe(true);
+  await page.locator(DLG).click();
   await page.waitForFunction(() => PC_WIFE.state === null);
   await page.evaluate(() => { show('home'); show('room'); });               // and not a third time
   expect(await page.evaluate(() => PC_WIFE.state)).toBe(null);
@@ -3285,9 +3449,9 @@ test('angry in the garage by day: she walks in in shorts and boots, "Hi Husband!
   expect(await page.evaluate(() => WIFE_LOOKS[WIFE_GARAGE_LOOK].boots)).toBe(true);
   expect(await dialogText(page)).toContain("Hi Husband! I'm here to help. What do you want me to do?");   // stops, faces us, says it
   expect(await page.evaluate(() => STILL)).toBe(null);                    // the painting comes after the words
-  expect(await page.locator('.dlg button').count()).toBe(0);              // no Show her button (Steve)
+  expect(await page.locator(DLG + ' button').count()).toBe(0);              // no Show her button (Steve)
   const said = await page.evaluate(() => performance.now());
-  await page.locator('.dlg').click();                                     // a tap doesn't hurry it
+  await page.locator(DLG).click();                                     // a tap doesn't hurry it
   expect(await page.evaluate(() => [!!DIALOG, STILL])).toEqual([true, null]);
   await page.waitForFunction(() => STILL && STILL.name === 'garagecall');  // then, by itself, her painting…
   const waited = await page.evaluate(t => performance.now() - t, said);
@@ -3296,7 +3460,7 @@ test('angry in the garage by day: she walks in in shorts and boots, "Hi Husband!
   await page.waitForFunction(() => DIALOG && !STILL);                      // then her tip
   expect(await dialogText(page)).toContain('You feel a lot calmer');
   expect(await page.evaluate(() => S.anger)).toBeLessThan(45);            // she's calmed you down
-  await page.locator('.dlg button', { hasText: 'Thanks' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Thanks' }).click();
   expect(await page.evaluate(() => wifeHelping())).toBe(false);          // back in the house
   await page.evaluate(() => { anger(60); render(); });                    // angry again the same day: she doesn't come twice
   await idle(page);
@@ -3312,9 +3476,9 @@ test('angry in the garage by day: she walks in in shorts and boots, "Hi Husband!
 test('what turns out to be no good goes in the parts boxes, on top of the heap: rummage and find it again', async ({ page }) => {
   const errors = [];
   await start(page, errors);
-  await page.evaluate(() => { S.screen = 'partsbox'; render(); junkIt('lamp-left'); junkIt('lot-square'); junkIt('reader-cheap'); render(); });
+  await page.evaluate(() => { S.screen = 'partsbox'; render(); junkIt('lamp-left'); junkIt('lot-square'); junkIt('extractor-cheap'); render(); });
   const found = await page.evaluate(() => PILE.filter(j => j.junk).map(j => j.junk));
-  expect(found).toEqual(['lamp-left', 'lot-square', 'reader-cheap']);
+  expect(found).toEqual(['lamp-left', 'lot-square', 'extractor-cheap']);
   await page.evaluate(() => { PILE_DAY = -1; render(); });              // a new heap tomorrow: they're still in there
   expect(await page.evaluate(() => PILE.filter(j => j.junk).length)).toBe(3);
   // tap one: what it is
@@ -3442,7 +3606,7 @@ test('the clamp: the wife drives you about in hers, moaning from the car; every 
   await page.mouse.click(600, 300);                                     // tapping doesn't skip it
   expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('liftout');
   await dialogText(page);
-  await page.locator('.dlg').click(); await idle(page);
+  await page.locator(DLG).click(); await idle(page);
   expect(await page.evaluate(() => [S.screen, withWife()])).toEqual(['city', true]);
   const moans = await page.evaluate(() => [1, 2, 3, 4, 5, 6].map(() => { const a = S.anger = 10; const text = nextMoan(); return [text, S.anger - a]; }));
   for (const k of [2, 5]) { expect(moans[k][0]).toContain('Post Office'); expect(moans[k][1]).toBe(0); }   // what to do: no anger
@@ -3474,10 +3638,10 @@ test("the alarm: with a fine to pay and the Post Office queue seen, bed offers 5
   await start(page, errors);
   await page.evaluate(() => { S.mins = 22 * 60; S.fine = { day: S.day, paid: false, clamped: false }; });
   expect(await page.evaluate(() => alarmOffered())).toBe(false);         // not tried the Post Office yet
-  await page.evaluate(() => { S.flags.poTried = true; S.screen = 'room'; render(); });
+  await page.evaluate(() => { S.flags.poTried = true; S.flags.wifeBedCall = nightOf(); S.screen = 'room'; render(); });   // (she's asked you up already tonight: v147 asks as you come in after 7)
   const day = await page.evaluate(() => S.day);
   await page.evaluate(() => act('bed'));
-  await page.locator('.dlg button', { hasText: 'Set the alarm for 5 am' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Set the alarm for 5 am' }).click();
   expect(await dialogText(page)).toContain('The alarm');
   await ok(page);
   expect(await page.evaluate(() => [S.day, S.mins, alarmWentOff()])).toEqual([day + 1, 5 * 60, true]);
@@ -3547,7 +3711,7 @@ test('the fine comes in the post; unpaid, a reminder (£450), then in two days t
   expect(await page.evaluate(() => [ANIM && ANIM.kind, ANIM && ANIM.part])).toEqual(['unclamp', [0, 0.5]]);   // he gets halfway…
   expect(await page.evaluate(() => typeof towTruck === 'function' && TOW_AT[1] > 140)).toBe(true);   // his tow truck, out in the road
   await page.waitForFunction(() => STILL && STILL.name === 'park');      // …Steve's painting of it…
-  expect(await page.locator('.dlg').count()).toBe(0);
+  expect(await page.locator(DLG).count()).toBe(0);
   await page.waitForFunction(() => ANIM && ANIM.kind === 'unclamp' && ANIM.part[0] === 0.5);   // …then he finishes
   expect(await dialogText(page)).toContain('taking the clamp off');
   await ok(page);
@@ -3588,7 +3752,7 @@ test('now and then the card is blocked as you pay: declined everywhere until the
   // the bank: three questions, all wrong; unblocked anyway
   await goPlace(page, 'Bank'); await talk(page);
   expect(await dialogText(page)).toContain('unusual activity');
-  for (let k = 0; k < 3; k++) await page.locator('.dlg button').first().click();
+  for (let k = 0; k < 3; k++) await page.locator(DLG + ' button').first().click();
   expect(await dialogText(page)).toContain("I've unblocked it");
   await ok(page);
   expect(await page.evaluate(() => [S.flags.cardBlocked, findJob('card').status, spend(1)])).toEqual([false, 'done', true]);   // and only once a game
@@ -3718,11 +3882,11 @@ test("drunk at the car door: give up (or miss 8 times) and you're stuck till it 
   await ok(page);
   await tap(page, 'act:leave'); await idle(page);
   await tap(page, 'city');
-  await page.locator('.dlg button', { hasText: 'Drive anyway' }).click(); await idle(page);
+  await page.locator(DLG + ' button', { hasText: 'Drive anyway' }).click(); await idle(page);
   expect(await page.evaluate(() => S.screen)).toBe('keyhole');
   await act(page, 'Give up');
   expect(await dialogText(page)).toContain("stuck here till it wears off");
-  await page.locator('.dlg button', { hasText: 'Sit on the wall' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Sit on the wall' }).click();
   expect(await dialogText(page)).toContain('fit to drive');
   await ok(page);
   expect(await page.evaluate(() => [S.screen, boozeNow()])).toEqual(['place', 0]);
@@ -3749,7 +3913,7 @@ test('fluffy dice: hang them in the car from the garage shelf; take them down in
   await page.evaluate(() => { S.bought = { 'Fluffy dice': { kind: 'box', n: 1 } }; show('stores'); });
   expect(await page.evaluate(() => storeList().map(i => i[0]))).toContain('Fluffy dice');
   await page.evaluate(() => { const k = storeList().findIndex(i => i[0] === 'Fluffy dice'); ACTIONS.storelook(k); });
-  await page.locator('.dlg button', { hasText: 'Hang them in the car' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Hang them in the car' }).click();
   await ok(page);
   expect(await page.evaluate(() => [diceUp(), storeList().some(i => i[0] === 'Fluffy dice')])).toEqual([true, false]);   // off the shelf, on the mirror
   await page.evaluate(() => show('dash'));
@@ -3765,7 +3929,7 @@ test('a spare headlight on the garage shelf: tap it to fit it (the smashed one g
   await page.evaluate(() => { job('broke-headlight', 'Replace the smashed left headlight', null); addLamp('left'); show('garage'); });
   await expect(page.locator('.acts button', { hasText: 'Fit the new headlight' })).toHaveCount(0);   // no button: tap the headlight under the bonnet, or the spare on the shelf
   await page.evaluate(() => { show('stores'); const k = storeList().findIndex(i => i[0].startsWith('Headlight (Zafira, left')); ACTIONS.storelook(k); });
-  await page.locator('.dlg button', { hasText: 'Fit it to the car' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Fit it to the car' }).click();
   expect(await dialogText(page)).toContain('parts box');
   expect(await page.evaluate(() => [brokeOpen('headlight'), spareLamps().left])).toEqual([false, 0]);
   expect(errors).toEqual([]);
@@ -3776,6 +3940,33 @@ test('going to bed when she is already asleep: she stays in bed through the nigh
   await start(page, errors);
   await page.evaluate(() => { S.mins = 23 * 60 + 30; show('room'); ACTIONS.bed(); });
   expect(await page.evaluate(() => [S.flags.bedAsleep, ANIM && ANIM.kind])).toEqual([true, 'night']);
+  expect(errors).toEqual([]);
+});
+
+test('already indoors when it gets to 7 (charging the phone): back in the room, her nightie painting still comes, once (Steve)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  await page.evaluate(() => { DIALOG = null; S.flags.wifeBedCall = null; S.mins = 18 * 60 + 40; show('room'); });
+  await idle(page); await ok(page);
+  expect(await page.evaluate(() => S.flags.wifeBedCall || null)).toBe(null);          // not 7 yet
+  await page.evaluate(() => { DIALOG = null; show('pc'); S.mins = 19 * 60 + 10; back(); });   // at the computer desk as the clock ticks over, then back
+  await page.waitForFunction(() => STILL && STILL.name === 'bedtime', null, { timeout: 8000 });   // her painting
+  await idle(page);
+  expect(await dialogText(page)).toContain('Come to bed');
+  await choose(page, 'Not yet');
+  await page.evaluate(() => { DIALOG = null; render(); });
+  expect(await page.evaluate(() => !!ANIM)).toBe(false);                               // once a night
+  expect(errors).toEqual([]);
+});
+
+test('back home soaked from the flat tyre, she is never in the house, whatever the time, till you have told her (Steve)', async ({ page }) => {
+  const errors = [];
+  await start(page, errors);
+  for (const mins of [11 * 60, 18 * 60 + 55, 20 * 60, 23 * 60 + 30]) {      // day, nearly 7, after 7 (her nightie time), after 11 (bedtime)
+    await page.evaluate(m => { DIALOG = null; S.road = { spare: true, walked: true, tellHer: true }; S.flags.punctured = true; S.mins = m; S.screen = 'room'; render(); }, mins);
+    expect(await page.evaluate(() => wifeSunbathing()), 'at ' + mins).toBe(true);            // out in the garden
+    await expect(page.locator('.hs[data-go="act:wife"]')).toHaveCount(0);                   // not in here
+  }
   expect(errors).toEqual([]);
 });
 
@@ -3827,7 +4018,7 @@ test('the code reader unplugs from the port; the glove box torch is broken and g
   await page.evaluate(() => show('glovebox'));
   await tap(page, 'act:glove:2');
   expect(await dialogText(page)).toContain('broken');                         // it's broken: no use
-  await page.locator('.dlg button', { hasText: 'Chuck it in the parts box' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Chuck it in the parts box' }).click();
   await ok(page);
   expect(await page.evaluate(() => [S.flags.gloveTorch, storeList().some(i => i[0] === GLOVE_TORCH), S.junked.includes('glove-torch')])).toEqual([true, false, true]);   // in the parts box, not on the shelf
   // the fine: top right, above where the dialog sits
@@ -3860,7 +4051,7 @@ test('dead ends: the gearbox shows its bolts once you know what P0705 is (Old Ro
   expect(await page.evaluate(() => [spend(TAXI_FARE, false, true), S.flags.wifePaid])).toEqual([true, 1]);
   // at the Post Office with not enough money: she pays the fine, and texts you about it
   await page.evaluate(() => { S.flags.cardBlocked = false; S.money = 5; S.place = 'Post Office'; payFineAtPost(); });
-  await page.locator('.dlg button').first().click();
+  await page.locator(DLG + ' button').first().click();
   expect(await dialogText(page)).toContain('That\'s paid');
   expect(await page.evaluate(() => [S.fine.paid, S.fine.unclamp, S.money, S.msgs[0].from, S.flags.wifePaid > 0])).toEqual([true, true, 5, 'The wife', true]);
   await ok(page);
@@ -3928,7 +4119,7 @@ test("drunk and locked out at the pub: a taxi home; the car stays at the pub; th
   await start(page, errors);
   await page.evaluate(() => { S.mins = 21 * 60; S.place = 'The Hesketh Tavern'; S.inside = false; S.screen = 'place'; boozeAdd(3); render(); });
   await tap(page, 'city');                                                    // your car, with a drink in you: a taxi, or drive anyway
-  await page.locator('.dlg button', { hasText: 'Ring for a taxi home' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Ring for a taxi home' }).click();
   expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('taxipub');        // it pulls up, you get in, it drives off, black…
   expect(await page.evaluate(() => { const xs = []; const real = isoCar; isoCar = (x, y, s, col, o) => { if (y === TAXI_LANE) xs.push(x); }; for (let p = 0.6; p <= 1; p += 0.02) MOMENTS.taxipub(p); isoCar = real; return xs.every((x, i) => !i || x >= xs[i - 1]); })).toBe(true);   // always forwards
   await page.waitForFunction(() => ANIM && ANIM.kind === 'homeride' && RIDE.kind === 'taxi' && RIDE.home, null, { timeout: 20000 });   // you see it drop you at home
@@ -3966,15 +4157,15 @@ test("the screw's stub on the bench comes out with the pliers from the drawers; 
   expect(await dialogText(page)).toContain('stub still in the box');      // not with the stub in
   await ok(page);
   await page.evaluate(() => { S.inv['extractor-cheap'] = true; render(); });
-  await tap(page, 'act:stubmenu'); await page.locator('.dlg button', { hasText: 'cheap extractor' }).click();
+  await tap(page, 'act:stubmenu'); await page.locator(DLG + ' button', { hasText: 'cheap extractor' }).click();
   expect(await dialogText(page)).toContain('snaps');                       // the cheap one snaps, as on bolt 2
   await ok(page);
   await page.evaluate(() => { S.inv['extractor-good'] = true; render(); });
-  await tap(page, 'act:stubmenu'); await page.locator('.dlg button', { hasText: 'proper extractor' }).click();
+  await tap(page, 'act:stubmenu'); await page.locator(DLG + ' button', { hasText: 'proper extractor' }).click();
   expect(await dialogText(page)).toContain('just spins');                  // the proper one's too big for it
   await ok(page);
   expect(await flag(page, 'stubOut')).toBeFalsy();
-  await tap(page, 'act:stubmenu'); await page.locator('.dlg button', { hasText: 'pliers' }).click();   // the pliers: always there, from the drawers
+  await tap(page, 'act:stubmenu'); await page.locator(DLG + ' button', { hasText: 'pliers' }).click();   // the pliers: always there, from the drawers
   expect(await dialogText(page)).toContain('winds out, bit of snapped extractor and all');
   await ok(page);
   expect(await page.evaluate(() => [S.flags.stubOut, findJob('stub').status])).toEqual([true, 'done']);
@@ -4030,7 +4221,7 @@ test('once the new sensor is in and all four screws hold it, no other sensor can
   expect(errors).toEqual([]);
 });
 
-test('the screw jar: once the stub is out you need a third screw; the jar on the garage shelf spills everywhere; sweep it up with the dustpan; try screws from the tray till one fits', async ({ page }) => {
+test('the screw jar: once the stub is out you need a fourth screw; the jar on the garage shelf spills everywhere; sweep it up with the dustpan; try screws from the tray till one fits', async ({ page }) => {
   const errors = [];
   await start(page, errors);
   // the dustpan and brush are always in the corner of the garage
@@ -4051,10 +4242,10 @@ test('the screw jar: once the stub is out you need a third screw; the jar on the
   expect(await page.evaluate(() => [floorClear(55, 75), floorClear(50, 40), floorClear(120, 90)])).toEqual([false, false, true]);
   // take the jar down: it spills; sweep up
   await page.evaluate(() => { show('stores'); ACTIONS.storelook(storeList().findIndex(i => i[0] === SCREW_JAR)); });
-  await page.locator('.dlg button', { hasText: 'Take the jar down' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Take the jar down' }).click();
   expect(await page.evaluate(() => [ANIM && ANIM.kind, ANIM && ANIM.part, STILL])).toEqual(['jarspill', [0, 0.5], null]);   // the screws fly halfway…
   await page.waitForFunction(() => STILL && STILL.name === 'screw');     // …Steve's painting of them going everywhere…
-  expect(await page.locator('.dlg').count()).toBe(0);
+  expect(await page.locator(DLG).count()).toBe(0);
   await page.waitForFunction(() => ANIM && ANIM.kind === 'jarspill' && ANIM.part[0] === 0.5);   // …then they land
   expect(await page.evaluate(() => STILL)).toBe(null);
   expect(await dialogText(page)).toContain('bottom falls out');
@@ -4091,6 +4282,9 @@ test('the screw jar: once the stub is out you need a third screw; the jar on the
   expect(await page.evaluate(() => [S.screen, ANIM && ANIM.kind])).toEqual(['bench', 'screwTest']);   // you see it go in the hole
   expect(await dialogText(page)).toContain('All four screws');
   expect(await page.evaluate(() => [S.flags.screw3, findJob('screw3').status, S.screen])).toEqual([true, 'done', 'bench']);
+  await ok(page);
+  await goBack(page);                                                   // ◀ Back from the bench: the garage, not the tray again (Steve)
+  expect(await page.evaluate(() => S.screen)).toBe('garage');
   expect(errors).toEqual([]);
 });
 
@@ -4355,20 +4549,21 @@ test("your own car fine: a lead in the notebook still drives you straight there 
   expect(errors).toEqual([]);
 });
 
-test("a reader that didn't fit stays in the parts box: never back at the port, and Gaz doesn't hand his over again (Steve, v145)", async ({ page }) => {
+test("a reader that didn't fit stays at the port to try again (an older save's comes out of the parts box), and Gaz doesn't hand his over again", async ({ page }) => {
   const errors = [];
   await start(page, errors);
-  // both wrong readers tried already, but somehow still marked as yours (an older save): not at the port
+  // an older save: both wrong readers tried and thrown in the parts box
   await page.evaluate(() => {
     job('codes', 'Read the codes', 'light');
-    S.inv['reader-old'] = S.inv['reader-cheap'] = S.inv['reader-good'] = true;
+    S.inv['reader-good'] = true;
     S.flags['tried-reader-old'] = S.flags['tried-reader-cheap'] = true;
+    S.junked = ['reader-old', 'lamp-left', 'reader-cheap'];
+    save(); load();
     S.flags.hatchOff = true; S.screen = 'port'; render();
   });
-  await expect(page.locator('.hs[data-go="act:tryplug:reader-old"]')).toHaveCount(0);
-  await expect(page.locator('.hs[data-go="act:tryplug:reader-cheap"]')).toHaveCount(0);
-  await expect(page.locator('.hs[data-go="act:tryplug:reader-good"]')).toHaveCount(1);   // only the one you haven't tried
-  // Gaz: you've had his reader and it's in the parts box; he doesn't give it you again
+  expect(await page.evaluate(() => S.junked)).toEqual(['lamp-left']);   // out of the parts box…
+  for (const id of ['reader-old', 'reader-cheap', 'reader-good']) await expect(page.locator(`.hs[data-go="act:tryplug:${id}"]`)).toHaveCount(1);   // …and all at the port
+  // Gaz: you've had his reader; he doesn't give it you again
   await page.evaluate(() => {
     S.inv['reader-old'] = false;
     lead('codes', 'gaz-reader', "Borrow Gaz's code reader", 'Gaz', 'maybe', "place:Mate Gaz's"); closeLead('gaz-reader', 'x', 'wrong plug');
@@ -4612,7 +4807,7 @@ test('running out of money goes on the list (Mum & Dad, Paul, a bank loan); the 
   await page.evaluate(() => { S.money = 30; spend(5); });                      // under £30: skint
   expect(await page.evaluate(() => [findJob('money').status, leadOpen('bank-loan')])).toEqual(['open', true]);
   await page.evaluate(() => { S.day = 7; S.mins = 11 * 60; S.place = 'Bank'; bankTalk(); });
-  await page.locator('.dlg button', { hasText: 'Sign for' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Sign for' }).click();
   expect(await dialogText(page)).toContain('five years');
   await ok(page);
   expect(await page.evaluate(() => [S.money, findJob('money').status, S.flags.bankLoan])).toEqual([225, 'done', true]);
@@ -4948,11 +5143,15 @@ test('the wife never vanishes mid-conversation, and her bubble is never in the h
   expect(await page.evaluate(() => [S.mins >= 10 * 60, wifeSunbathing(), !!DIALOG.at])).toEqual([true, false, true]);
   await ok(page);
   expect(await page.evaluate(() => [wifeSunbathing(), wifeHead()])).toEqual([true, null]);
-  // out late on the walk home: she's indoors in her nightie, and still doesn't believe it rained
+  // out late on the walk home: soaked, she's never in the house (Steve, v147): out in the garden till you've told her, even after 7
   await page.evaluate(() => { window.NO_SUNBATHING = true; job('tyre', 'Sort out the flat tyre', null); S.road = { spare: true, walked: false }; S.mins = 19 * 60; homeSoaked(); });
   await idle(page);
   await page.evaluate(() => show('room'));
-  expect(await page.evaluate(() => [S.screen, wifeSunbathing(), !!DIALOG.at])).toEqual(['room', false, true]);
+  expect(await page.evaluate(() => [S.screen, wifeSunbathing(), DIALOG.title, !!DIALOG.fromGarden])).toEqual(['room', true, 'The wife', true]);   // she shouts in from the garden, not from the room
+  await ok(page);
+  await page.evaluate(() => show('garden'));
+  await idle(page);
+  expect(await page.evaluate(() => [S.screen, wifeSunbathing(), !!(DIALOG && DIALOG.at), DIALOG && DIALOG.title])).toEqual(['garden', true, true, 'The wife']);   // out there, her bubble from the garden
   expect(errors).toEqual([]);
 });
 
@@ -4977,7 +5176,7 @@ test('card blocked: the pub says so; Mum and Paul give you cash when you visit, 
   const errors = [];
   await start(page, errors);
   await page.evaluate(() => { S.mins = 13 * 60; S.money = 400; S.flags.cardBlocked = true; S.flags.cardWasBlocked = true; visit('The Hesketh Tavern'); S.inside = true; DIALOG = null; talk('The Hesketh Tavern'); });
-  await page.locator('.dlg button', { hasText: 'Bitter' }).click();
+  await page.locator(DLG + ' button', { hasText: 'Bitter' }).click();
   expect(await dialogText(page)).toContain('blocked');
   await ok(page);
   // on the phone: come round for it
@@ -5007,7 +5206,7 @@ test('card blocked: the pub says so; Mum and Paul give you cash when you visit, 
   // the cash pays; then the bank unblocks the card and the rest goes in
   expect(await page.evaluate(() => [spend(4.2, true), Math.round(S.cash * 10)])).toEqual([true, 8]);
   await page.evaluate(() => { S.cash = 8; S.place = 'Bank'; S.inside = true; bankQuestions(2); });
-  await page.locator('.dlg button').first().click();
+  await page.locator(DLG + ' button').first().click();
   await ok(page);
   expect(await page.evaluate(() => [S.money, S.cash, !!S.flags.cardBlocked])).toEqual([408, 0, false]);
   // skint, card fine: straight into the account
@@ -5088,8 +5287,8 @@ test('the café: people at tables with cups; the menu board close up lists about
   await page.evaluate(() => { S.counter = 'Café'; talk('Café'); });
   const picks = [];
   for (let k = 0; k < 10; k++) {                                         // ten questions, three answers each
-    await expect(page.locator('.dlg button')).toHaveCount(3);
-    const b = page.locator('.dlg button').nth(k % 3);
+    await expect(page.locator(DLG + ' button')).toHaveCount(3);
+    const b = page.locator(DLG + ' button').nth(k % 3);
     picks.push(await b.textContent());
     await b.click();
   }
@@ -5119,10 +5318,10 @@ test('the fruit machine in the pub: play for £1, £5 or £10; the reels spin an
   await start(page, errors);
   await page.evaluate(() => { S.mins = 18 * 60; S.money = 100; S.flags.pubCall = S.day; visit('The Hesketh Tavern'); DIALOG = null; S.inside = true; render(); });
   await tap(page, 'act:fruit');
-  for (const st of [1, 5, 10]) await expect(page.locator('.dlg button', { hasText: new RegExp('^Play for £' + st + '$') })).toHaveCount(1);
+  for (const st of [1, 5, 10]) await expect(page.locator(DLG + ' button', { hasText: new RegExp('^Play for £' + st + '$') })).toHaveCount(1);
   await page.evaluate(() => { window.played = []; const real = sfx; sfx = (n, d) => { window.played.push(n); real(n, d); }; });   // what you hear
   await page.evaluate(() => { window.realRandom = Math.random; Math.random = () => 0.01; });   // a win
-  await page.locator('.dlg button', { hasText: /^Play for £5$/ }).click();
+  await page.locator(DLG + ' button', { hasText: /^Play for £5$/ }).click();
   expect(await page.evaluate(() => ANIM && ANIM.kind)).toBe('reels');  // spinning
   await idle(page);
   expect(await dialogText(page)).toContain('Three the same');
@@ -5131,8 +5330,8 @@ test('the fruit machine in the pub: play for £1, £5 or £10; the reels spin an
   expect(await heard()).toEqual([3, 1, 0]);                              // three ker-chunks, then the coins
   await page.evaluate(() => { window.played = []; });
   await page.evaluate(() => { Math.random = () => 0.5; });              // a loss
-  await page.locator('.dlg button', { hasText: 'Play again' }).click();
-  await page.locator('.dlg button', { hasText: /^Play for £10$/ }).click();
+  await page.locator(DLG + ' button', { hasText: 'Play again' }).click();
+  await page.locator(DLG + ' button', { hasText: /^Play for £10$/ }).click();
   await idle(page);
   expect(await dialogText(page)).toContain('Nothing');
   expect(await heard()).toEqual([3, 0, 1]);                              // three ker-chunks, then the no-win beep
@@ -5196,8 +5395,8 @@ test('all speech is a speech bubble with the speech noise: on the phone (ringing
     }, code);
     expect(!!at, code).toBe(bubble);
     expect(heard, code).toEqual(voice ? [voice] : []);
-    if (bubble) await expect(page.locator('.dlg.bubble'), code).toBeVisible();
-    else await expect(page.locator('.dlg.note'), code).toBeVisible();
+    if (bubble) await expect(page.locator(DLG + '.bubble'), code).toBeVisible();
+    else await expect(page.locator(DLG + '.note'), code).toBeVisible();
   }
   // the call coming in: the bubble points down at the phone in your pocket
   const pocket = await page.evaluate(() => { DIALOG = null; S.screen = 'garage'; render(); incomingCall('Paul', '"Mate."', 'mate'); answerCall(); const [x, y] = phoneIconAt(1); return [DIALOG.at[0] - x, DIALOG.at[1] - y]; });
@@ -5227,11 +5426,11 @@ test('everyone who talks makes the speech noise: the tester, the first time too;
   await page.evaluate(() => { LOUDEST = 0; });
   await expect.poll(() => page.evaluate(() => LOUDEST)).toBeGreaterThan(0.2);   // …and they're loud (they were about 0.1)
   await heard();
-  await page.locator('.dlg').click();                                     // "Anything else, mate?"
+  await page.locator(DLG).click();                                     // "Anything else, mate?"
   expect(await heard()).toEqual([120]);
-  await page.locator('.dlg button', { hasText: 'Can you fix it?' }).click();   // you ask…
+  await page.locator(DLG + ' button', { hasText: 'Can you fix it?' }).click();   // you ask…
   expect(await heard()).toEqual([120]);
-  await page.locator('.dlg').click();                                     // …and he answers
+  await page.locator(DLG).click();                                     // …and he answers
   expect(await heard()).toEqual([120]);
   await walkOutOfMot(page);
   await page.evaluate(() => { if (S.screen !== 'city') throw new Error('not on the town map'); show('home'); });   // the town map; then home

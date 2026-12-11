@@ -29,7 +29,7 @@ const RAGE_MAN = { size: 5, kickX: 144, standX: 132 };        // him: man-sized 
 function rageCar(smashed) {
   ISO.ox = RAGE_ISO.ox; ISO.oy = RAGE_ISO.oy;
   const k = kickedLamps();
-  const far = RAGE.mirror ? k.left : k.right;                 // the other headlight, as it is
+  const far = RAGE.mirror ? k.right : k.left;                 // the other headlight, as it is (facing you, the far one on screen is the car's left; mirrored, its right)
   isoCar(0, 0, RAGE_ISO.s, C.car, { lampState: { left: smashed, right: far } });
 }
 SCREENS.rage = {
@@ -45,11 +45,12 @@ SCREENS.rage = {
   actions() { return []; }
 };
 // Start the cutscene from wherever you are; when it's over (and he's sworn), you're back where you were
-// side: the headlight he kicks; the right one is the whole scene mirrored (he runs in from the other side)
+// side: the headlight he kicks. Plain, he kicks the one on your left as you face the car: the car's RIGHT one.
+// For the car's left one the whole scene is mirrored (he runs in from the other side)
 function rageCutscene(side) {
   RAGE.from = S.screen === 'rage' ? RAGE.from : S.screen;
   RAGE.shook = false; RAGE.done = false;
-  RAGE.mirror = side === 'right';
+  RAGE.mirror = side === 'left';
   RAGE.already = kickedLamps()[side];                                    // that one's smashed already: it's broken before he gets there
   S.screen = 'rage';
   // He runs at the car; as the boot hits the headlight the still flashes up, with the noise of it (Steve);
@@ -136,8 +137,18 @@ function calmMenu() {
 // =====================================================================
 // THE MANUALS SHELF
 // =====================================================================
+// Wiring Diagrams Vol. 2, open at circuit 214 (its last page) once you're soldering and the colours don't match: which wire goes where
+const WIRING_BOOK = 'Wiring Diagrams Vol. 2';
+function wiringDiagram() {
+  if (S.book == null) return;                                          // the book's gone back (the German manual's words took you off the shelf)
+  const [title, pages] = BOOKS[S.book];
+  if (title !== WIRING_BOOK || S.bookPage !== pages.length - 1) return;   // circuit 214 is its last page
+  if (!S.flags.colourMismatch || S.flags.wireColours) return;          // you don't need it yet, or you know already
+  ACTIONS.wirenote();
+}
 // The German Zafira manual, open at its diagram, once you've the codes: you work out what P0705 is
 function germanDiagram() {
+  if (S.book == null) return;                                          // no book open
   const [title, pages] = BOOKS[S.book];
   if (!title.includes('Deutsch') || S.bookPage !== pages.length - 1) return;   // the diagram's on its last page
   if (!sensorFound('the German manual', 'fairly sure')) return;
@@ -153,7 +164,7 @@ const BOOKS = [                                          // mixed up along the s
   ['The Complete Gearbox', ['412 pages on manual gearboxes.', 'One paragraph on automatics: "These are best left to specialists."', 'The specialists are three months away.']],
   ['Ford Sierra 1982–93', ['Not your car. Not even close.', 'Someone has done every job in it, in pencil, with the dates.', 'The last entry: "Sold it. Bought a Zafira. Mistake."']],
   ['The Trial (Franz Kafka)', ['"Someone must have slandered Josef K., for one morning, without having done anything wrong, he was arrested."', 'K. is never told what he\'s charged with. The court is always in another office, up another staircase, open by appointment only.', 'A man waits all his life at the door of the Law. You\'ve waited three days for a sensor. You know how he feels.']],
-  ['Wiring Diagrams Vol. 2', ['Volume 2 starts at circuit 214.', 'Volume 1 is missing.', 'Circuit 214: "Continued from Volume 1."']],
+  ['Wiring Diagrams Vol. 2', ['Volume 2 starts at circuit 214.', 'Volume 1 is missing.', 'Circuit 214: the selector sensor, 3 wires. Brown to red, blue to green, white to yellow. The only page in the book anyone has ever needed.']],   // the soldering needs its last page (wiringDiagram: Steve)
   ['Fly Fishing (J. R. Hartley)', ['A lovely old book about fly fishing.', 'You have no idea why it\'s in the garage.', 'Inside the cover, in pencil: "Found it at last. J.R.H."']],
   ['Zafira 1.6 Plus (Deutsch)', ['Ihr Fahrzeug ist mit einem Wählhebelsensor ausgestattet…', 'It\'s exactly your car. It\'s in German.', 'There\'s a lovely clear diagram. All the labels are in German too.']],
   ['A Thousand Plateaus (Deleuze & Guattari)', ['"Make rhizomes, not roots."', 'The wiring loom under the car is, you realise, a rhizome.', 'You close it. You don\'t feel deterritorialised. You feel tired.']],
@@ -338,8 +349,6 @@ const JUNK = [['A bolt', 'bolt'], ['A nut', 'nut'], ['A washer', 'washer'], ['A 
 const JUNKED = {
   'lamp-left': ['Your smashed headlight (left)', 'lamp', 'The left headlight you kicked in. Glass rattles about inside it.'],
   'lamp-right': ['Your smashed headlight (right)', 'lamp', 'The right headlight you kicked in. It still has a bit of your boot print on it.'],
-  'reader-old': ["Gaz's code reader", 'reader', "Gaz's reader, round plug and all. From 1994. You really should give it back."],
-  'reader-cheap': ['The Zamanon code reader', 'reader', '"Fits all cars*". *Fits all lorries.'],
   'extractor-cheap': ['The cheap extractor (snapped)', 'extractor', 'Half of the cheap bolt extractor. The other half is still stuck in something.'],
   'sockets-zam': ['The Zamanon socket set (Whitworth)', 'sockets', '"108 pieces*". *Whitworth sizes. For a tractor from 1952.'],
   'old-sensor': ['The old sensor', 'badsensor', 'The old sensor, its plug cut off. It was never the sensor anyway. Probably.'],
@@ -352,34 +361,108 @@ function junkedInfo(id) {
   if (s) return [`The ${s.name} (no good)`, 'badsensor', `Part no. ${s.no}. ${s.says || 'No good.'}`];
   return ['Something', 'bolt', 'No good.'];
 }
-// Throw a thing that's no good in the parts boxes (it lands on top of the heap)
+// An older save, from when a code reader that didn't fit went in the parts box: out again, and yours to try (Steve)
+function keepTriedReaders() {
+  for (const id of ['reader-old', 'reader-cheap']) {
+    if (!S.flags['tried-' + id]) continue;                                   // never tried: nothing to put right
+    S.inv[id] = true;                                                        // yours again
+    S.junked = (S.junked || []).filter(j => j !== id);                       // not in the parts box
+  }
+}
+// Throw a thing that's no good in the parts boxes (it goes in a spot of its own)
 function junkIt(id) {
   S.junked = S.junked || [];
   S.junked.push(id);
-  if (PILE && PILE_DAY === S.day) PILE.push(junkedSpot(S.junked.length - 1));   // the heap's out: it lands on top now
+  if (PILE && PILE_DAY === S.day) PILE.push(junkedSpot(S.junked.length - 1));   // the boxes are out: it goes in now
 }
-// Where junked thing n lies in the heap (its own spot, so it's in the same place all day)
+// Where junked thing n lies (its own spot, so it's in the same place all day): the free spot nearest its usual place
 function junkedSpot(n) {
   const box = n % 2, [bx, by, bw, bh] = PART_BOXES[box];
-  return { x: bx + 30 + hash(n, 77) * (bw - 60), y: by + 30 + hash(77, n) * (bh - 60), a: hash(n, 5) * 6.28, box, junk: S.junked[n] };
+  const x = bx + 30 + hash(n, 77) * (bw - 60);                               // its usual place
+  const y = by + 30 + hash(77, n) * (bh - 60);
+  const j = { a: (hash(n, 5) - 0.5) * 0.5, junk: S.junked[n] };             // only turned a little: the big ones (a headlight) still fit their spot
+  const spot = nearestFreeSpot(x, y, null) || makeRoom();                    // a free spot, or one cleared of old junk
+  placeIn(j, spot[0], spot[1]);
+  return j;
 }
-let PILE = null;                                                             // the parts, bottom first: { x, y, a, k, box }
-let PILE_DAY = null;                                                         // the day the heap was last shuffled
-let RUMMAGE = null;                                                          // a drag going on: { x, y, moved }
-// Fill both boxes with a heap of junk: a new random heap each day (the same all day, so what you moved stays moved)
+let PILE = null;                                                             // the parts: { x, y, a, k, box, cell }
+let PILE_DAY = null;                                                         // the day the boxes were last shuffled
+let RUMMAGE = null;                                                          // a drag going on: { x, y, moved, held }
+// Each box is split into a grid of spots, one thing in each, so nothing lies on top of anything else (Steve)
+const PILE_COLS = 4, PILE_ROWS = 5;
+const SPOT_W = PART_BOXES[0][2] / PILE_COLS, SPOT_H = PART_BOXES[0][3] / PILE_ROWS;   // one spot's size
+const SPOTS = PILE_COLS * PILE_ROWS;                                         // spots in each box
+const JUNK_FILL = 0.7;                                                       // about this share of the free spots has a bit of junk in it (the rest stay empty, so it's easy to see)
+// The middle of spot `cell` in box `box`
+function spotCentre(box, cell) {
+  const [bx, by] = PART_BOXES[box];
+  const col = cell % PILE_COLS, row = Math.floor(cell / PILE_COLS);
+  return [bx + SPOT_W * (col + 0.5), by + SPOT_H * (row + 0.5)];
+}
+// The spots a thing takes up (the golf club is long: two side by side)
+function spotsOf(j) {
+  if (j.cell === undefined) return [];                                      // (not in a spot)
+  if (j.golf) return [j.cell, j.cell + 1];
+  return [j.cell];
+}
+// Put thing j in a spot (the golf club: its first spot, and it lies across the next one too)
+function placeIn(j, box, cell) {
+  const [x, y] = spotCentre(box, cell);
+  j.box = box;
+  j.cell = cell;
+  j.x = j.golf ? x + SPOT_W / 2 : x;                                         // the golf club: centred across its two spots
+  j.y = y;
+}
+// Is spot `cell` of box `box` free (leaving out thing `except`)?
+function spotFree(box, cell, except) {
+  return !PILE.some(j => j !== except && j.box === box && spotsOf(j).includes(cell));
+}
+// The free spot nearest to x, y in either box ([box, cell]), or null if they're full
+function nearestFreeSpot(x, y, except) {
+  let best = null, bestDist = Infinity;
+  for (let box = 0; box < PART_BOXES.length; box++) {
+    for (let cell = 0; cell < SPOTS; cell++) {
+      if (!spotFree(box, cell, except)) continue;                           // something's there
+      const [cx, cy] = spotCentre(box, cell);
+      const dist = Math.hypot(cx - x, cy - y);
+      if (dist < bestDist) { best = [box, cell]; bestDist = dist; }
+    }
+  }
+  return best;
+}
+// Both boxes full: take out a bit of ordinary junk to make room, and give back its spot
+function makeRoom() {
+  const old = PILE.find(j => j.k !== undefined && !j.handbook && !j.golf && !j.shedKey && !j.junk);
+  if (!old) return [0, 0];                                                  // (nothing to take out: it goes in the first spot)
+  PILE.splice(PILE.indexOf(old), 1);
+  return [old.box, old.cell];
+}
+// The thing under x, y: the one whose spot it's in
+function thingAt(x, y) {
+  return PILE.slice().reverse().find(j => {
+    const halfW = j.golf ? SPOT_W : SPOT_W / 2;                             // the golf club is two spots wide
+    return Math.abs(j.x - x) < halfW && Math.abs(j.y - y) < SPOT_H / 2;
+  });
+}
+// Fill both boxes with junk: new and random each day (the same all day, so what you moved stays moved)
 function makePile() {
   PILE = [];
   PILE_DAY = S.day;
   const seed = S.day * 97;                                                   // a different shuffle for each day
-  for (let n = 0; n < 70; n++) {
-    const box = n % 2, [bx, by, bw, bh] = PART_BOXES[box];
-    const x = bx + 14 + hash(n + seed, 41) * (bw - 28), y = by + 14 + hash(41, n + seed) * (bh - 28);
-    PILE.push({ x, y, a: hash(n + seed, 7) * 6.28, k: Math.floor(hash(n + seed, 13) * JUNK.length), box });
+  if (!S.inv.handbook) { const hb = { a: 0.35, k: 0, handbook: true }; placeIn(hb, 0, 9); PILE.push(hb); }   // the car's handbook, in the first box
+  if (!S.inv.stick) { const club = { a: 0, k: 0, golf: true }; placeIn(club, 1, 1); PILE.push(club); }       // a broken golf club, at the top of the other box
+  if (!S.inv.shedKey) { const key = { a: -0.4, k: 0, shedKey: true }; placeIn(key, 0, 16); PILE.push(key); }   // the shed key, in the first box (Steve)
+  (S.junked || []).forEach((id, n) => PILE.push(junkedSpot(n)));             // what you've thrown in
+  for (let box = 0; box < PART_BOXES.length; box++) {                        // then ordinary junk in about 7 of every 10 free spots
+    for (let cell = 0; cell < SPOTS; cell++) {
+      const n = box * SPOTS + cell + seed;                                   // this spot, today
+      if (!spotFree(box, cell, null)) continue;                             // taken already
+      if (hash(n, 23) > JUNK_FILL) continue;                                // left empty
+      const j = { a: hash(n, 7) * 6.28, k: Math.floor(hash(n, 13) * JUNK.length) };
+      placeIn(j, box, cell);
+      PILE.push(j);
+    }
   }
-  if (!S.inv.handbook) PILE.unshift({ x: 120, y: 150, a: 0.35, k: 0, box: 0, handbook: true });   // the car's handbook, right at the bottom
-  if (!S.inv.stick) { const [bx, by, bw] = PART_BOXES[1]; PILE.splice(1, 0, { x: bx + bw / 2, y: by + 60, a: 0.2, k: 0, box: 1, golf: true }); }   // a broken golf club, near the bottom of the other box
-  if (!S.inv.shedKey) PILE.splice(1, 0, { x: 70, y: 200, a: -0.4, k: 0, box: 0, shedKey: true });   // the shed key, near the bottom of the first box (Steve)
-  (S.junked || []).forEach((id, n) => PILE.push(junkedSpot(n)));             // what you've thrown in, on top
 }
 // Something you threw in the parts boxes, drawn turned by a
 function drawJunked(j) {
@@ -396,14 +479,6 @@ function drawJunked(j) {
     seg(-10, -5, 2, 1, C.greyDark); seg(2, 1, 10, -6, C.greyDark); seg(2, 1, 6, 6, C.greyDark); seg(2, 1, -6, 6, C.greyDark);   // the cracks
     box(4, -6, 10, -1, C.steel2);                                              // the bit that's gone: you see the reflector
     box(-19, -4, -17, 4, hex('#202024')); box(17, -4, 19, 4, hex('#202024')); // its mounting tabs
-    return;
-  }
-  if (kind === 'reader') {                                                   // a code reader: yellow case, a screen, buttons, its lead and plug
-    box(-9, -13, 9, 13, hex('#d0a020'));
-    box(-7, -11, 7, -1, hex('#1a1a1a')); box(-6, -10, 6, -2, hex('#0a2a20'));  // the screen
-    for (const u of [-5, 0, 5]) box(u - 1.5, 3, u + 1.5, 6, hex('#303030'));   // its buttons
-    pipe(...corner(0, 13), ...corner(8, 22), 4, C.ink);                         // its thick lead
-    box(6, 22, 12, 26, hex('#303030'));                                        // the plug on the end
     return;
   }
   if (kind === 'sockets') {                                                  // a socket set: its black case, open, a row of shiny sockets
@@ -623,31 +698,40 @@ function picturePoint(e) {
   const r = canvas.getBoundingClientRect();
   return [(e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H];
 }
-// Rummaging: what's under the pointer gets pushed along and comes to the top
-function rummageStart(e) { const [x, y] = picturePoint(e); RUMMAGE = { x, y, moved: 0 }; }
+// Rummaging: press on a thing and drag it; only that one moves (nothing sticks to it), and it drops into the nearest free spot
+function rummageStart(e) {
+  const [x, y] = picturePoint(e);
+  const under = PILE ? thingAt(x, y) : null;                                     // the thing you pressed on
+  const held = under && !under.golf ? under : null;                             // (the golf club is too long to move about: tap it to take it)
+  RUMMAGE = { x, y, moved: 0, held };
+}
 function rummageMove(e) {
   if (!RUMMAGE) return;
-  const [x, y] = picturePoint(e), dx = x - RUMMAGE.x, dy = y - RUMMAGE.y;
+  const [x, y] = picturePoint(e);
+  const dx = x - RUMMAGE.x, dy = y - RUMMAGE.y;                                  // how far the pointer went
   RUMMAGE.moved += Math.abs(dx) + Math.abs(dy);
   RUMMAGE.x = x; RUMMAGE.y = y;
-  const pushed = [];
-  for (const j of PILE) if (Math.hypot(j.x - x, j.y - y) < 16) pushed.push(j);
-  for (const j of pushed) {
-    const [bx, by, bw, bh] = PART_BOXES[j.box];
-    j.x = Math.max(bx + 6, Math.min(bx + bw - 6, j.x + dx * 1.1));                // pushed along, but stays in its box
-    j.y = Math.max(by + 6, Math.min(by + bh - 6, j.y + dy * 1.1));
-    j.a += (dx - dy) * 0.03;                                                      // and turned over a bit
-    PILE.splice(PILE.indexOf(j), 1); PILE.push(j);                                // to the top of the heap
-  }
-  if (pushed.length && Math.random() < 0.2) sfx('clink');
+  const j = RUMMAGE.held;
+  if (!j) return;                                                                // nothing held: nothing moves
+  j.x += dx;                                                                     // it follows the pointer
+  j.y += dy;
+  PILE.splice(PILE.indexOf(j), 1); PILE.push(j);                                 // drawn over the rest while you hold it
 }
-// Let go: if it was a tap, not a rummage, say what's on top there
+// A dragged thing let go: into the free spot nearest where it was dropped (its own old spot counts as free)
+function dropHeld(j) {
+  if (!j) return;
+  const spot = nearestFreeSpot(j.x, j.y, j);                                     // where it lands
+  if (spot) placeIn(j, spot[0], spot[1]);
+  sfx('clink');
+  render();
+}
+// Let go: a drag drops the thing in the nearest free spot; a tap says what's there
 function rummageEnd() {
   if (!RUMMAGE) return;
-  const { x, y, moved } = RUMMAGE;
+  const { x, y, moved, held } = RUMMAGE;
   RUMMAGE = null;
-  if (moved > 4) return;
-  const top = PILE.slice().reverse().find(j => Math.hypot(j.x - x, j.y - y) < (j.handbook || j.golf || j.shedKey ? 16 : 10));
+  if (moved > 4) return dropHeld(held);
+  const top = thingAt(x, y);
   if (top && top.handbook) return takeHandbook(top);                             // the handbook!
   if (top && top.golf) return takeGolfClub(top);                                  // the broken golf club: a long stick
   if (top && top.shedKey) return takeShedKey(top);                                // the key to the shed in the back garden
@@ -679,12 +763,16 @@ const SHELF_SECTIONS = 3;                                     // the left wall i
 const BOARDS = [92, 168, 244];                                // close up: where each board is (things stand on it)
 const SLOT_X = [124, 214, 304];                               // close up: where each thing stands along a board
 
-// What's in one section: three boards of three things (the hammer is only in the middle of the middle section of a tool shop)
+const SPREAD = [1, 3, 5, 7];                                  // where a section's things stand (top, both sides of the middle, bottom); the rest of the 9 slots are empty
+// What's in one section: 9 slots (three boards of three), each thing in the shop once only (Steve), null where there's a gap
+//   the hammer is only in the middle of the middle section of a tool shop
 function sectionStock(place, s) {
   const style = placeStyle(place);
   const list = SHOP_STOCK[style] || SHOP_STOCK.aisles;
-  const out = [];
-  for (let n = 0; n < 9; n++) out.push(list[(s * 9 + n) % list.length]);
+  const each = Math.ceil(list.length / SHELF_SECTIONS);              // how many things go in each section
+  const mine = list.slice(s * each, (s + 1) * each);                 // this section's share
+  const out = new Array(9).fill(null);                              // every slot empty to start with
+  mine.forEach((item, k) => { out[SPREAD[k]] = item; });            // spread along the boards
   if (style === 'tools' && s === 1) out[4] = HAMMER;
   return out;
 }
@@ -709,7 +797,9 @@ SCREENS.shelfzoom = {
     rect(96, 0, 10, H, C.bench); rect(374, 0, 10, H, C.bench);
     for (const by of BOARDS) { rect(96, by, 288, 10, C.wood); rect(96, by + 10, 288, 4, C.bench); }
     // the things on it, each with its price on the board's edge
-    sectionStock(S.place, s).forEach(([name, price, kind], n) => {
+    sectionStock(S.place, s).forEach((item, n) => {
+      if (!item) return;                                                           // an empty slot
+      const [name, price, kind] = item;
       const x = SLOT_X[n % 3], by = BOARDS[Math.floor(n / 3)];
       const taken = inBasket(s, n);
       if (taken) dashBox(x - 2, by - 72, 56, 72, C.mint);                         // a gap where it was (it's in your basket)
@@ -1003,8 +1093,9 @@ function leftWallShelves() {
       const z = 4 + b * 22;
       ibox(0, y0, 12, y1, z - 3, z, C.wood);                                       // the board
       for (let i = 0; i < 3; i++) {                                                // three things on it
-        const n = b * 3 + i, [, , kind] = stock[n];
-        if (inBasket(s, n)) continue;
+        const n = b * 3 + i;
+        if (!stock[n] || inBasket(s, n)) continue;                                 // an empty slot, or it's in your basket
+        const kind = stock[n][2];
         const iy = y0 + 3 + i * ((y1 - y0 - 4) / 3), tall = kind === 'can' ? 12 : 10;
         ibox(2, iy, 10, iy + 8, z, z + tall, STOCK_COLOUR(kind, n));
       }
@@ -1047,7 +1138,7 @@ function storeList() {
   if (S.inv.hammer && !(S.bought && S.bought['Claw hammer'])) list.push(['Claw hammer', 'hammer', 1]);   // bought before there was a basket
   if (!screwsOnFloor()) list.push([SCREW_JAR, 'jar', 1]);                           // the screw jar (not while its screws are all over the floor: screws.js)
   if (S.flags.gloveTorch && !S.flags.gloveTorchBinned) list.push([GLOVE_TORCH, 'torch', 1]);   // out of the glove box onto the shelf (older games: now it goes in the parts box, car.js)
-  if (S.flags.meterOK && !S.flags.meterOut) list.push([METER_NAME, 'box', 1]);      // the multimeter, with its new battery in (not while it's out on the fuse box)
+  if (meterFound() && !meterOut()) list.push([METER_NAME, 'box', 1]);                // the multimeter, once found (not while it's out on the fuse box)
   if (S.flags.gloveGauge) list.push([GAUGE_NAME, 'gauge', 1]);                      // the tyre pressure gauge, out of the glove box
   if (S.flags.shedSaw) list.push([SHED_SAW, 'saw', 1]);                             // the rusty saw, out of the shed
   const lamps = spareLamps();                                                       // spare headlights, waiting for a side to break
@@ -1154,7 +1245,7 @@ function boughtHammer() {
 // =====================================================================
 const boughtOne = name => !!(S.bought && S.bought[name]);
 // A torch that works: what made it work goes in the notebook if you were after batteries for the nut hunt
-//   (every way the batteries go in: the kitchen drawer's, or AAs from the shop, in the old torch or a new one)
+//   (every way the batteries go in: AAs from the shop, in the old torch or a new one)
 function torchWorks(how) {
   S.flags.torchLit = true;
   sfx('click');
@@ -1227,6 +1318,7 @@ Object.assign(ACTIONS, {
     S.bookPage = Math.max(0, Math.min(BOOKS[S.book][1].length - 1, (S.bookPage || 0) + +d));
     sfx('click');
     germanDiagram();                                                              // the German manual's diagram: it might tell you what P0705 is
+    wiringDiagram();                                                              // the wiring book's circuit 214: which wire goes where (the soldering)
   },
   // shop shelves: look at a section, move along with the arrows, things in and out of the basket
   shelfzoom(k) { S.shelfz = +k; show('shelfzoom'); },
@@ -1234,7 +1326,9 @@ Object.assign(ACTIONS, {
   shelfgo(dir) { S.shelfz = Math.max(0, Math.min(SHELF_SECTIONS - 1, (S.shelfz || 0) + +dir)); sfx('click'); },
   shelfitem(where) {
     const [s, n] = where.split(':').map(Number);
-    const [name, price, kind] = sectionStock(S.place, s)[n];
+    const item = sectionStock(S.place, s)[n];
+    if (!item) return;                                                                 // an empty slot: nothing to take
+    const [name, price, kind] = item;
     S.basket = S.basket || [];
     const slot = s + '-' + n;
     const at = S.basket.findIndex(b => b.place === S.place && b.slot === slot);

@@ -6,7 +6,7 @@
 // =====================================================================
 // STATE
 // =====================================================================
-const VERSION = 'v146';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
+const VERSION = 'v147';                                                // shown after the tagline, at the top and on the title screen: one more with every commit (Steve)
 const START_MONEY = 140;                                              // it runs out part way, so you have to go and see Mum & Dad, or Paul (Steve)
 const DAYS = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 const SAVE_KEY = 'thankless-task-save-v1';                         // (the game's old name: kept, so saved games still load)
@@ -482,6 +482,9 @@ function load() {
       S = Object.assign(freshState(), JSON.parse(tyres));
       delete S.flags.onFloor;                                          // reloaded while asleep on the floor: he's up
       delete S.flags.wifeWatches; delete S.flags.wifeOffToBed;         // (and she's not stood over him)
+      keepTriedReaders();                                              // saved when a reader that didn't fit went in the parts box (extras.js)
+      const screwJob = findJob('screw3');                              // saved when the screw job said the third hole (it's the fourth: Steve)
+      if (screwJob) screwJob.title = 'Find a screw to match the fourth hole';
       if (S.road && S.road.spareOn) S.road = { spare: false, walked: false, second: true };   // reloaded as you drove off on the spare: the second flat
       if (S.road && S.road.fitted) S.road = null;                      // reloaded as the wife was driving off (lift.js): she's gone
       if (S.flags.sensorOut) S.flags.boxOff = true;                    // saved before the sensor came off in its box: the box is off too
@@ -557,23 +560,37 @@ function render() {
   if (!DIALOG && !ANIM && QUEUE.length) { const q = QUEUE.shift(); DIALOG = { title: q.title, body: q.body, options: [{ label: 'OK', run: () => {} }] }; }
   if (DIALOG && !ANIM) {                  // a dialog waits until a moment has finished playing
     voiceDialog();                                                   // …and so do the words
-    const carryOn = justCarryOn(DIALOG);                             // nothing to choose: tap anywhere, no words saying so (Steve)
-    const buttons = DIALOG.options.map((o, i) => `<button data-opt="${i}"${o.pulse ? ' class="pulse"' : ''}>${o.label}</button>`).join('');   // the choices, as buttons
-    const opts = carryOn ? '' : `<div>${buttons}</div>`;            // no button row when there's nothing to choose
-    const carry = carryOn ? ' carry' : '';                           // marks it as tap-anywhere (the pointer cursor)
-    const body = `<b>${DIALOG.title}</b><p>${DIALOG.body.replace(/\n/g, '<br>')}</p>${opts}`;
-    if (DIALOG.at) {                                                 // a speech bubble above the speaker, its arrow pointing at them
-      const [x, y] = DIALOG.at, cx = x / W * 100, left = Math.max(22, Math.min(78, cx));
-      const tail = 50 + (cx - left) / 40 * 100;
-      stage.insertAdjacentHTML('beforeend', `<div class="dlg bubble${carry}" style="left:${left}%;top:${y / H * 100}%;--tail:${tail}%">${body}</div>`);
-    } else {
-      stage.insertAdjacentHTML('beforeend', `<div class="dlg note${carry}">${body}</div>`);   // anything else: a box along the bottom
-    }
+    if (DIALOG.behind) stage.insertAdjacentHTML('beforeend', dialogHtml(DIALOG.behind, false));   // the bubble you're answering stays up behind your line (Steve)
+    stage.insertAdjacentHTML('beforeend', dialogHtml(DIALOG, true)); // the dialog itself
   }
   save();
   soundScene(S.screen, !!S.flags.running);
   wifeHelpIfDue();                                                   // angry in the garage: she comes out to help first (story.js)
   loseItIfDue();
+  nightieIfDue();                                                    // in the house as it gets late: she's in her nightie (story.js)
+}
+
+// The page markup for a dialog: a speech bubble from whoever's talking, or a box along the bottom
+//   live: false for a bubble kept up behind your own line (its buttons wait till they answer)
+function dialogHtml(d, live) {
+  const carryOn = justCarryOn(d);                                    // nothing to choose: tap anywhere, no words saying so (Steve)
+  const buttons = d.options.map((o, i) => dialogButton(o, i, live)).join('');   // the choices, as buttons
+  const opts = carryOn ? '' : `<div>${buttons}</div>`;               // no button row when there's nothing to choose
+  const carry = carryOn ? ' carry' : '';                             // marks it as tap-anywhere (the pointer cursor)
+  const waiting = live ? '' : ' waiting';                            // kept up behind: can't be tapped
+  const body = `<b>${d.title}</b><p>${d.body.replace(/\n/g, '<br>')}</p>${opts}`;
+  if (!d.at) return `<div class="dlg note${carry}${waiting}">${body}</div>`;   // nobody's talking: a box along the bottom
+  const [x, y] = d.at;                                               // the speaker, in picture pixels
+  const cx = x / W * 100;                                            // …across the picture, in %
+  const left = Math.max(22, Math.min(78, cx));                       // the bubble kept on screen
+  const tail = 50 + (cx - left) / 40 * 100;                          // its arrow still points at them
+  return `<div class="dlg bubble${carry}${waiting}" style="left:${left}%;top:${y / H * 100}%;--tail:${tail}%">${body}</div>`;
+}
+// One choice in a dialog: a button (only a live dialog's buttons can be picked)
+function dialogButton(o, i, live) {
+  const pick = live ? ` data-opt="${i}"` : '';                       // which choice it is, for the tap
+  const pulse = o.pulse && live ? ' class="pulse"' : '';             // drawing the eye to it
+  return `<button${pick}${pulse}>${o.label}</button>`;
 }
 
 // The end of branch 1 playing: no tap areas, no Back, no buttons (only a dialog, if one's up, can be tapped)
@@ -751,13 +768,25 @@ document.addEventListener('click', e => {
 
 // Run a dialog's option (its button, or a tap to carry on)
 function pickOption(i) {
-  const o = DIALOG.options[i];
-  if (DIALOG.at && DIALOG.title !== 'You') { SPEAKER = DIALOG.at; SPEAKER_FOR = DIALOG.title; }   // their next line comes from them too (only theirs)
+  const asked = DIALOG;                                              // the dialog you chose from
+  const o = asked.options[i];
+  if (asked.at && asked.title !== 'You') { SPEAKER = asked.at; SPEAKER_FOR = asked.title; }   // their next line comes from them too (only theirs)
   DIALOG = null;
   o.run();
   if (!DIALOG) { SPEAKER = null; SPEAKER_FOR = null; }              // nobody spoke next: don't keep their bubble for later
+  keepTheirBubble(asked, i);
   save();
   render();
+}
+// You picked from someone's choices and now say it in your own bubble: if there are choices left,
+// their bubble stays up behind yours (without the one you picked) till they answer (Steve)
+function keepTheirBubble(asked, picked) {
+  if (!DIALOG || DIALOG.title !== 'You') return;                     // you're not saying anything now
+  if (!asked.at || asked.title === 'You') return;                   // it wasn't someone else's speech bubble
+  if (justCarryOn(asked)) return;                                   // there was nothing to choose
+  const left = asked.options.filter((o, k) => k !== picked);        // the choices you didn't pick
+  if (!left.length) return;                                         // none left: their bubble goes
+  DIALOG.behind = { title: asked.title, body: asked.body, at: asked.at, options: left };
 }
 
 // The car door: the pointer aims the key (which won't keep still)

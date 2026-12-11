@@ -116,6 +116,8 @@
   .dlg.bubble::before { content: ''; position: absolute; left: var(--tail, 50%); bottom: -16px; transform: translateX(-50%); border: 8px solid transparent; border-top: 17px solid #fbfbf6; border-bottom: 0; z-index: 1; }
   .dlg b { color: var(--mint); font-size: 1.1em; }
   .dlg.carry { cursor: pointer; }                 /* nothing to choose: tap anywhere to carry on */
+  .dlg.waiting { z-index: 2; pointer-events: none; }   /* their bubble, kept up behind your own line: under yours, and a tap goes through it */
+  .dlg.waiting button { opacity: .55; }           /* its choices wait till they've answered */
   .dlg.carry p { margin-bottom: 0; }              /* no button row under it */
   .dlg p { margin: .5em 0 .8em; }
   .dlg div { display: flex; flex-wrap: wrap; gap: .5em; }
